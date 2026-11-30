@@ -48,13 +48,13 @@ var ErrorCodes internal.ErrorCodes = internal.ErrorCodes{
 			APIError: apiError,
 		}
 	},
-	501: func(apiError *core.APIError) error {
-		return &NotImplementedError{
+	416: func(apiError *core.APIError) error {
+		return &RangeNotSatisfiableError{
 			APIError: apiError,
 		}
 	},
-	416: func(apiError *core.APIError) error {
-		return &RangeNotSatisfiableError{
+	501: func(apiError *core.APIError) error {
+		return &NotImplementedError{
 			APIError: apiError,
 		}
 	},

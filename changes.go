@@ -10,19 +10,18 @@ import (
 )
 
 var (
-	listChangesRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	listChangesRequestFieldAfterSeq       = big.NewInt(1 << 1)
-	listChangesRequestFieldSplitCommits   = big.NewInt(1 << 2)
-	listChangesRequestFieldEventIndex     = big.NewInt(1 << 3)
-	listChangesRequestFieldLimit          = big.NewInt(1 << 4)
-	listChangesRequestFieldSnapshotID     = big.NewInt(1 << 5)
-	listChangesRequestFieldConsistency    = big.NewInt(1 << 6)
-	listChangesRequestFieldMaxStalenessMs = big.NewInt(1 << 7)
+	listChangesRequestFieldNamespaceID  = big.NewInt(1 << 0)
+	listChangesRequestFieldAfterSeq     = big.NewInt(1 << 1)
+	listChangesRequestFieldSplitCommits = big.NewInt(1 << 2)
+	listChangesRequestFieldEventIndex   = big.NewInt(1 << 3)
+	listChangesRequestFieldLimit        = big.NewInt(1 << 4)
+	listChangesRequestFieldSnapshotID   = big.NewInt(1 << 5)
+	listChangesRequestFieldConsistency  = big.NewInt(1 << 6)
 )
 
 type ListChangesRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The sequence after which to return committed changes. With `event_index`, the commit at
 	// this sequence that the page resumes.
 	AfterSeq CommitSeq `json:"-" url:"after_seq"`
@@ -37,14 +36,11 @@ type ListChangesRequest struct {
 	Limit *int `json:"-" url:"limit,omitempty"`
 	// A snapshot to read the feed from. The feed ends at the sequence that the snapshot captured.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -59,7 +55,7 @@ func (l *ListChangesRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListChangesRequest) SetNamespaceID(namespaceID string) {
+func (l *ListChangesRequest) SetNamespaceID(namespaceID NamespaceID) {
 	l.NamespaceID = namespaceID
 	l.require(listChangesRequestFieldNamespaceID)
 }
@@ -101,16 +97,9 @@ func (l *ListChangesRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListChangesRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListChangesRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listChangesRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListChangesRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listChangesRequestFieldMaxStalenessMs)
 }
 
 // The commits after a change feed cursor.

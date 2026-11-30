@@ -1,3 +1,84 @@
+# Unreleased
+
+Regenerated from LoonFS 0f37b8cd3. The API version stays 0.6.0.
+
+Breaking changes:
+
+- The store probe types are `ProbeStoreRequest` and `ProbeStoreResponse`, and
+  the diff listing type is `ListDiffResponse`. They replace
+  `StoreProbeRequest`, `StoreProbeResponse`, and `DiffResponse`, which are
+  removed. `Maintenance.Store.Probe` and `Diff.List` return the new types. The
+  JSON is unchanged.
+- Live reads no longer take `MaxStalenessMs`. The read methods that take
+  `Consistency` drop it, and so do the three download requests
+  (`create_download`, `create_download_by_inode`, and
+  `create_revision_download_by_inode`). An `eventual` read uses the server's
+  maximum staleness.
+- The consistency type is `Consistency`. It replaces `ReadConsistency`, which
+  is removed. The values `eventual` and `strong` are unchanged. The constants
+  are `ConsistencyEventual` and `ConsistencyStrong`.
+- `RetainedCandidates.Fences` replaces
+  `RetainedCandidates.FencesAndFloorObjects`, which is removed, and
+  `PoolDeletedObjectCounts.TemporaryObjects` is removed.
+
+Other changes:
+
+- `Namespaces.List` (`list_namespaces`, `GET /v0/namespaces`) lists the
+  store's namespaces in object-key order and returns a
+  `ListNamespacesResponse`. Each page lists up to `limit` namespace IDs from
+  the store, 100 by default and 1,000 at most, and leaves out deleted
+  namespaces and namespaces whose creation hasn't finished, so a page can have
+  fewer namespaces than `limit` and still include `next_cursor`. The method
+  returns a pager that follows `next_cursor`.
+- `Files.ListRevisions` and `Inodes.ListRevisions` take an optional
+  `SnapshotID`. The listing then reads the snapshot's state and starts at the
+  revision that the snapshot captured. A request can't combine it with
+  `Consistency`.
+- The `NextMergeRangeResponse` outcomes include the required
+  `NamespaceID` and `SourceNamespaceID`.
+- `ReplayForkResponse.Commit` is required and contains the replay commit. A
+  retry with the same commit ID returns the same commit.
+- Path parameters use the ID types `NamespaceID`, `InodeID`, `SnapshotID`,
+  `UploadID`, and `PoolID`, which are Go type aliases for `string`.
+- `create_namespace`, `fork_namespace`, `create_snapshot`,
+  `create_download_by_inode`, `create_revision_download_by_inode`, and
+  `probe_store` accept a request with no body, which uses the defaults.
+- A request that repeats `Loonfs-Actor`, `Loonfs-Principals`, or
+  `Loonfs-Context` returns 400 `invalid_request`.
+- More routes declare their 403, 409, 410, and 501 responses.
+- `NextMergeRangeResponse` has the new outcome `covered`
+  (`NextMergeRangeOutcomeCovered`), for a fork whose work a rebase's new fork
+  already merged into the namespace. A merge or a rebase of that fork returns
+  `invalid_request`.
+- `create_commit`, `merge_fork`, `fork_namespace_for_rebase`, `replay_fork`,
+  and `get_next_merge_range` no longer declare a 501 response, and
+  `enable_grep_index` and `disable_grep_index` no longer declare a 409
+  response.
+- `Maintenance.Due.Retrieve` (`get_due_maintenance`,
+  `GET /v0/maintenance/namespaces/{namespace_id}/due`) returns a
+  `DueMaintenanceResponse`, which reports the maintenance that the namespace's
+  writer has due: a fold of the WAL tail, a metadata compaction unit, an
+  advance of the retention floor, and, on a server whose configuration
+  includes the grep index, index work. A fold or a retention advance that
+  isn't due yet reports when it becomes due.
+- `Maintenance.WriterSession.Release` (`release_writer_session`,
+  `POST /v0/maintenance/namespaces/{namespace_id}/release`) closes the
+  server's writer session of the namespace, for a planned move of the
+  namespace to another server. It returns a `ReleaseWriterSessionResponse`
+  whose `Outcome` is `released` or `not_writer`.
+- `Maintenance.Jobs.Create` accepts an `install` job
+  (`RunMaintenanceJobRequestInstall`), which installs a build result
+  (`InstallBuild`) that another process built. The response
+  (`RunMaintenanceJobResponseInstall`) reports whether the job installed the
+  result or refused it, with the reason as an `InstallRefusal`.
+- A `retention` job accepts `Window`, which advances the floor under the
+  namespace's own retention window. A request can't combine it with `ToSeq` or
+  `CutoffAtMs`.
+- The `metadata` and `retention` job responses include the optional
+  `NextDueAtMs`, and `NamespaceDiagnostics` includes the optional
+  `WalTailOldestCommitAtMs`.
+- `ErrorCause` includes `lost_race`.
+
 # SDK 0.6.0
 
 Regenerated from LoonFS da8a28cba, which sets the API version to 0.6.0. This

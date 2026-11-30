@@ -10,34 +10,30 @@ import (
 )
 
 var (
-	getFileContentRequestFieldRange          = big.NewInt(1 << 0)
-	getFileContentRequestFieldNamespaceID    = big.NewInt(1 << 1)
-	getFileContentRequestFieldPath           = big.NewInt(1 << 2)
-	getFileContentRequestFieldRevisionNo     = big.NewInt(1 << 3)
-	getFileContentRequestFieldSnapshotID     = big.NewInt(1 << 4)
-	getFileContentRequestFieldConsistency    = big.NewInt(1 << 5)
-	getFileContentRequestFieldMaxStalenessMs = big.NewInt(1 << 6)
+	getFileContentRequestFieldRange       = big.NewInt(1 << 0)
+	getFileContentRequestFieldNamespaceID = big.NewInt(1 << 1)
+	getFileContentRequestFieldPath        = big.NewInt(1 << 2)
+	getFileContentRequestFieldRevisionNo  = big.NewInt(1 << 3)
+	getFileContentRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	getFileContentRequestFieldConsistency = big.NewInt(1 << 5)
 )
 
 type GetFileContentRequest struct {
 	// One byte range of the file to read instead of the whole file, as `bytes=start-end`, where `end` is the offset of the last byte, or as `bytes=start-`. An `end` past the last byte reads to the end of the file. Any other value, including a suffix range or several ranges, returns 400 `invalid_request`.
 	Range *string `json:"-" url:"-"`
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The absolute path of the file to read.
 	Path string `json:"-" url:"path"`
 	// An earlier revision to read. It can't be combined with `snapshot_id`.
 	RevisionNo *RevisionNo `json:"-" url:"revision_no,omitempty"`
 	// The snapshot whose captured file revision to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -59,7 +55,7 @@ func (g *GetFileContentRequest) SetRange(range_ *string) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileContentRequest) SetNamespaceID(namespaceID string) {
+func (g *GetFileContentRequest) SetNamespaceID(namespaceID NamespaceID) {
 	g.NamespaceID = namespaceID
 	g.require(getFileContentRequestFieldNamespaceID)
 }
@@ -87,39 +83,28 @@ func (g *GetFileContentRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileContentRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetFileContentRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getFileContentRequestFieldConsistency)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileContentRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getFileContentRequestFieldMaxStalenessMs)
-}
-
 var (
-	createDownloadRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	createDownloadRequestFieldConsistency    = big.NewInt(1 << 1)
-	createDownloadRequestFieldMaxStalenessMs = big.NewInt(1 << 2)
-	createDownloadRequestFieldPath           = big.NewInt(1 << 3)
-	createDownloadRequestFieldRevisionNo     = big.NewInt(1 << 4)
-	createDownloadRequestFieldSnapshotID     = big.NewInt(1 << 5)
-	createDownloadRequestFieldStartOffset    = big.NewInt(1 << 6)
+	createDownloadRequestFieldNamespaceID = big.NewInt(1 << 0)
+	createDownloadRequestFieldConsistency = big.NewInt(1 << 1)
+	createDownloadRequestFieldPath        = big.NewInt(1 << 2)
+	createDownloadRequestFieldRevisionNo  = big.NewInt(1 << 3)
+	createDownloadRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	createDownloadRequestFieldStartOffset = big.NewInt(1 << 5)
 )
 
 type CreateDownloadRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"consistency,omitempty" url:"-"`
-	// With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-	// be, in milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"max_staleness_ms,omitempty" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"consistency,omitempty" url:"-"`
 	// The absolute path of the file to read.
 	Path AbsolutePath `json:"path" url:"-"`
 	// The revision to read. Omit it to read the path's current revision. It can't be combined with
@@ -147,23 +132,16 @@ func (c *CreateDownloadRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateDownloadRequest) SetNamespaceID(namespaceID string) {
+func (c *CreateDownloadRequest) SetNamespaceID(namespaceID NamespaceID) {
 	c.NamespaceID = namespaceID
 	c.require(createDownloadRequestFieldNamespaceID)
 }
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateDownloadRequest) SetConsistency(consistency *ReadConsistency) {
+func (c *CreateDownloadRequest) SetConsistency(consistency *Consistency) {
 	c.Consistency = consistency
 	c.require(createDownloadRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateDownloadRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	c.MaxStalenessMs = maxStalenessMs
-	c.require(createDownloadRequestFieldMaxStalenessMs)
 }
 
 // SetPath sets the Path field and marks it as non-optional;
@@ -226,12 +204,11 @@ var (
 	grepRequestFieldLimit           = big.NewInt(1 << 7)
 	grepRequestFieldCursor          = big.NewInt(1 << 8)
 	grepRequestFieldConsistency     = big.NewInt(1 << 9)
-	grepRequestFieldMaxStalenessMs  = big.NewInt(1 << 10)
 )
 
 type GrepRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The search pattern, in the Rust `regex` crate's syntax. Its UTF-8 encoding must be at most
 	// 1024 bytes.
 	Pattern string `json:"-" url:"pattern"`
@@ -253,13 +230,10 @@ type GrepRequest struct {
 	// The opaque cursor that the previous page returned.
 	Cursor *string `json:"-" url:"cursor,omitempty"`
 	// How recently a first page confirms the namespace head that it reads. `eventual` (the
-	// default, unless the server's `consistency` setting is `strong`) reads at the head that the
-	// server confirmed last while that confirmation is younger than the maximum staleness, and
-	// `strong` confirms the head before the read. A later page reads at the first page's head.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// default) reads at the head that the server confirmed last while that confirmation is younger
+	// than the server's `max_staleness_ms`, and `strong` confirms the head before the read. A
+	// later page reads at the first page's head.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -274,7 +248,7 @@ func (g *GrepRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GrepRequest) SetNamespaceID(namespaceID string) {
+func (g *GrepRequest) SetNamespaceID(namespaceID NamespaceID) {
 	g.NamespaceID = namespaceID
 	g.require(grepRequestFieldNamespaceID)
 }
@@ -337,16 +311,9 @@ func (g *GrepRequest) SetCursor(cursor *string) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GrepRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GrepRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(grepRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GrepRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(grepRequestFieldMaxStalenessMs)
 }
 
 var (
@@ -358,12 +325,11 @@ var (
 	listPathEntriesRequestFieldRecursive         = big.NewInt(1 << 5)
 	listPathEntriesRequestFieldSnapshotID        = big.NewInt(1 << 6)
 	listPathEntriesRequestFieldConsistency       = big.NewInt(1 << 7)
-	listPathEntriesRequestFieldMaxStalenessMs    = big.NewInt(1 << 8)
 )
 
 type ListPathEntriesRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The absolute path of the directory to list.
 	Path string `json:"-" url:"path"`
 	// The maximum page size.
@@ -379,14 +345,11 @@ type ListPathEntriesRequest struct {
 	Recursive *bool `json:"-" url:"recursive,omitempty"`
 	// The snapshot whose captured directory state to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -401,7 +364,7 @@ func (l *ListPathEntriesRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListPathEntriesRequest) SetNamespaceID(namespaceID string) {
+func (l *ListPathEntriesRequest) SetNamespaceID(namespaceID NamespaceID) {
 	l.NamespaceID = namespaceID
 	l.require(listPathEntriesRequestFieldNamespaceID)
 }
@@ -450,44 +413,37 @@ func (l *ListPathEntriesRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListPathEntriesRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListPathEntriesRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listPathEntriesRequestFieldConsistency)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListPathEntriesRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listPathEntriesRequestFieldMaxStalenessMs)
-}
-
 var (
-	listFileRevisionsRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	listFileRevisionsRequestFieldPath           = big.NewInt(1 << 1)
-	listFileRevisionsRequestFieldLimit          = big.NewInt(1 << 2)
-	listFileRevisionsRequestFieldCursor         = big.NewInt(1 << 3)
-	listFileRevisionsRequestFieldConsistency    = big.NewInt(1 << 4)
-	listFileRevisionsRequestFieldMaxStalenessMs = big.NewInt(1 << 5)
+	listFileRevisionsRequestFieldNamespaceID = big.NewInt(1 << 0)
+	listFileRevisionsRequestFieldPath        = big.NewInt(1 << 1)
+	listFileRevisionsRequestFieldLimit       = big.NewInt(1 << 2)
+	listFileRevisionsRequestFieldCursor      = big.NewInt(1 << 3)
+	listFileRevisionsRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	listFileRevisionsRequestFieldConsistency = big.NewInt(1 << 5)
 )
 
 type ListFileRevisionsRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The absolute path of the file.
 	Path string `json:"-" url:"path"`
 	// The maximum page size.
 	Limit *int `json:"-" url:"limit,omitempty"`
 	// The opaque cursor that the previous page returned.
 	Cursor *string `json:"-" url:"cursor,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// The snapshot whose state to list the file's revisions in. The listing starts at the
+	// revision that the snapshot captured.
+	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -502,7 +458,7 @@ func (l *ListFileRevisionsRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListFileRevisionsRequest) SetNamespaceID(namespaceID string) {
+func (l *ListFileRevisionsRequest) SetNamespaceID(namespaceID NamespaceID) {
 	l.NamespaceID = namespaceID
 	l.require(listFileRevisionsRequestFieldNamespaceID)
 }
@@ -528,18 +484,18 @@ func (l *ListFileRevisionsRequest) SetCursor(cursor *string) {
 	l.require(listFileRevisionsRequestFieldCursor)
 }
 
-// SetConsistency sets the Consistency field and marks it as non-optional;
+// SetSnapshotID sets the SnapshotID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListFileRevisionsRequest) SetConsistency(consistency *ReadConsistency) {
-	l.Consistency = consistency
-	l.require(listFileRevisionsRequestFieldConsistency)
+func (l *ListFileRevisionsRequest) SetSnapshotID(snapshotID *SnapshotID) {
+	l.SnapshotID = snapshotID
+	l.require(listFileRevisionsRequestFieldSnapshotID)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
+// SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListFileRevisionsRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listFileRevisionsRequestFieldMaxStalenessMs)
+func (l *ListFileRevisionsRequest) SetConsistency(consistency *Consistency) {
+	l.Consistency = consistency
+	l.require(listFileRevisionsRequestFieldConsistency)
 }
 
 var (
@@ -548,12 +504,11 @@ var (
 	getPathEntryRequestFieldIncludeAttributes = big.NewInt(1 << 2)
 	getPathEntryRequestFieldSnapshotID        = big.NewInt(1 << 3)
 	getPathEntryRequestFieldConsistency       = big.NewInt(1 << 4)
-	getPathEntryRequestFieldMaxStalenessMs    = big.NewInt(1 << 5)
 )
 
 type GetPathEntryRequest struct {
 	// The namespace ID.
-	NamespaceID string `json:"-" url:"-"`
+	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The absolute path to read.
 	Path string `json:"-" url:"path"`
 	// Whether the response includes the inode's attribute map and attribute revision. The default
@@ -561,14 +516,11 @@ type GetPathEntryRequest struct {
 	IncludeAttributes *bool `json:"-" url:"include_attributes,omitempty"`
 	// The snapshot whose captured path state to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -583,7 +535,7 @@ func (g *GetPathEntryRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetPathEntryRequest) SetNamespaceID(namespaceID string) {
+func (g *GetPathEntryRequest) SetNamespaceID(namespaceID NamespaceID) {
 	g.NamespaceID = namespaceID
 	g.require(getPathEntryRequestFieldNamespaceID)
 }
@@ -611,16 +563,9 @@ func (g *GetPathEntryRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetPathEntryRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetPathEntryRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getPathEntryRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetPathEntryRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getPathEntryRequestFieldMaxStalenessMs)
 }
 
 // The signed object ranges for one revision.

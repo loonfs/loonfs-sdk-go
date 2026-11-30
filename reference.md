@@ -42,6 +42,72 @@ client.Capabilities.Retrieve(
 </details>
 
 ## namespaces
+<details><summary><code>client.Namespaces.List() -> *loonfs.ListNamespacesResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Lists the store's namespaces in object-key order (namespace ID order, except that an ID sorts after the longer IDs that extend it with `-` or `.`), and returns for each one the object that `GET /v0/namespaces/{namespace_id}` returns. The list leaves out deleted namespaces and namespaces whose creation hasn't finished, so a page can have fewer namespaces than `limit`, even none, and still include `next_cursor`. Without `limit`, a page lists up to 100 namespaces.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```go
+request := &loonfs.ListNamespacesRequest{}
+client.Namespaces.List(
+    context.TODO(),
+    request,
+)
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**limit:** `*int` — The maximum number of namespace IDs the page lists from the store.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**cursor:** `*string` — The opaque cursor that the previous page returned.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.Namespaces.Create(request) -> *loonfs.NamespaceMetadata</code></summary>
 <dl>
 <dd>
@@ -102,8 +168,8 @@ response's `namespace_id` is the new namespace's ID.
 **retentionWindowMs:** `*int64` 
 
 The namespace's retention window, in milliseconds, which must be at least the grace window
-(86400000, which is 24 hours). The reference server's maintenance sweep uses this window
-for the namespace. Without this field, the namespace's window is the server's default
+(86400000, which is 24 hours). An advance of the floor under the namespace's window, such
+as the reference server's maintenance round sends, uses this window. Without this field, the namespace's window is the server's default
 window, if the server has one, which the capability document reports as
 `namespace.default_retention_window_ms`. A `retention_window` maintenance job can change
 or clear the window later.
@@ -146,7 +212,7 @@ Returns the current head and retention state for a namespace.
 
 ```go
 request := &loonfs.GetNamespaceRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Namespaces.Retrieve(
     context.TODO(),
@@ -166,7 +232,7 @@ client.Namespaces.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -174,23 +240,11 @@ client.Namespaces.Retrieve(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read.
     
 </dd>
 </dl>
@@ -230,7 +284,7 @@ Marks a namespace as deleted. The namespace ID can never be used again to create
 
 ```go
 request := &loonfs.DeleteNamespaceRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Namespaces.Delete(
     context.TODO(),
@@ -250,7 +304,7 @@ client.Namespaces.Delete(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -298,7 +352,7 @@ Creates a new namespace from the source namespace's current head or from an unex
 
 ```go
 request := &loonfs.ForkNamespaceRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Namespaces.Fork(
     context.TODO(),
@@ -318,7 +372,7 @@ client.Namespaces.Fork(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The source namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The source namespace ID.
     
 </dd>
 </dl>
@@ -377,7 +431,7 @@ Returns where the fork's next merge into the namespace starts, without planning 
 
 ```go
 request := &loonfs.GetNextMergeRangeRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     SourceNamespaceID: "demo",
 }
 client.Namespaces.NextMergeRange(
@@ -398,7 +452,7 @@ client.Namespaces.NextMergeRange(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace that the fork merges into.
+**namespaceID:** `loonfs.NamespaceID` — The namespace that the fork merges into.
     
 </dd>
 </dl>
@@ -417,23 +471,12 @@ namespace, or the fork that a rebase replays into the namespace.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
 How recently the read confirms the heads of the namespace and the fork. `eventual` (the
-default, unless the server's `consistency` setting is `strong`) reads at the heads that the
-server confirmed last while those confirmations are younger than the maximum staleness, and
-`strong` confirms both heads before the read.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of a head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+default) reads at the heads that the server confirmed last while those confirmations are
+younger than the server's `max_staleness_ms`, and `strong` confirms both heads before the
+read.
     
 </dd>
 </dl>
@@ -473,7 +516,7 @@ Merges a fork's commits into the namespace as one commit. The merge applies the 
 
 ```go
 request := &loonfs.MergeForkRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
     SourceNamespaceID: "demo",
 }
@@ -495,7 +538,7 @@ client.Namespaces.Merge(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace that the merge commits into.
+**namespaceID:** `loonfs.NamespaceID` — The namespace that the merge commits into.
     
 </dd>
 </dl>
@@ -573,7 +616,7 @@ Creates a rebase's new fork from the namespace's head, for a fork of the namespa
 
 ```go
 request := &loonfs.ForkNamespaceForRebaseRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     SourceNamespaceID: "demo",
 }
 client.Namespaces.ForkForRebase(
@@ -594,7 +637,7 @@ client.Namespaces.ForkForRebase(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace that the fork was forked from.
+**namespaceID:** `loonfs.NamespaceID` — The namespace that the fork was forked from.
     
 </dd>
 </dl>
@@ -656,7 +699,7 @@ Replays a fork's unmerged commits into the namespace, a rebase's new fork for th
 
 ```go
 request := &loonfs.ReplayForkRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
     SourceNamespaceID: "demo",
 }
@@ -678,7 +721,7 @@ client.Namespaces.Replay(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The rebase's new fork, which the replay commit commits into.
+**namespaceID:** `loonfs.NamespaceID` — The rebase's new fork, which the replay commit commits into.
     
 </dd>
 </dl>
@@ -757,7 +800,7 @@ Returns committed changes after a sequence. A snapshot limits the feed to its ca
 
 ```go
 request := &loonfs.ListChangesRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     AfterSeq: int64(1000000),
     SnapshotID: loonfs.String(
         "snp_0000000000000tfy68ekkbj6bx",
@@ -781,7 +824,7 @@ client.Changes.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -839,23 +882,12 @@ after the commit at `after_seq`.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -896,7 +928,7 @@ Applies one commit, which is an ordered, non-empty list of path operations that 
 
 ```go
 request := &loonfs.CommitRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
     Operations: []*loonfs.FilesystemOperation{
         &loonfs.FilesystemOperation{
@@ -925,7 +957,7 @@ client.Commits.Create(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -978,7 +1010,7 @@ client.Commits.Create(
 </details>
 
 ## Diff
-<details><summary><code>client.Diff.List(NamespaceID) -> *loonfs.DiffResponse</code></summary>
+<details><summary><code>client.Diff.List(NamespaceID) -> *loonfs.ListDiffResponse</code></summary>
 <dl>
 <dd>
 
@@ -1006,7 +1038,7 @@ Returns a page of the inodes whose visible state at `to_seq` differs from their 
 
 ```go
 request := &loonfs.ListDiffRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     FromSeq: int64(1000000),
 }
 client.Diff.List(
@@ -1027,7 +1059,7 @@ client.Diff.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1103,23 +1135,11 @@ The `next_event_index` that the previous page returned, which resumes the commit
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read.
     
 </dd>
 </dl>
@@ -1181,7 +1201,7 @@ client.Files.Content(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1213,23 +1233,12 @@ client.Files.Content(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -1277,7 +1286,7 @@ Returns ordered, signed object ranges that cover exactly `[start_offset, size_by
 
 ```go
 request := &loonfs.CreateDownloadRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Path: "/docs/report.txt",
 }
 client.Files.CreateDownload(
@@ -1298,7 +1307,7 @@ client.Files.CreateDownload(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1306,23 +1315,12 @@ client.Files.CreateDownload(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-be, in milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -1405,7 +1403,7 @@ Lists a directory from the current state or an unexpired snapshot.
 
 ```go
 request := &loonfs.ListPathEntriesRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Path: "path",
     SnapshotID: loonfs.String(
         "snp_0000000000000tfy68ekkbj6bx",
@@ -1429,7 +1427,7 @@ client.Files.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1492,23 +1490,12 @@ directory's children only.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -1548,7 +1535,7 @@ Returns path metadata from the current state or an unexpired snapshot.
 
 ```go
 request := &loonfs.GetPathEntryRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Path: "path",
     SnapshotID: loonfs.String(
         "snp_0000000000000tfy68ekkbj6bx",
@@ -1572,7 +1559,7 @@ client.Files.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1607,23 +1594,12 @@ is `false`, as on every route that takes this parameter.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -1663,8 +1639,11 @@ Resolves the current path to a file inode and returns that file's revisions. If 
 
 ```go
 request := &loonfs.ListFileRevisionsRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Path: "path",
+    SnapshotID: loonfs.String(
+        "snp_0000000000000tfy68ekkbj6bx",
+    ),
 }
 client.Files.ListRevisions(
     context.TODO(),
@@ -1684,7 +1663,7 @@ client.Files.ListRevisions(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1716,12 +1695,10 @@ client.Files.ListRevisions(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**snapshotID:** `*loonfs.SnapshotID` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read.
+The snapshot whose state to list the file's revisions in. The listing starts at the
+revision that the snapshot captured.
     
 </dd>
 </dl>
@@ -1729,10 +1706,12 @@ head before the read.
 <dl>
 <dd>
 
-**maxStalenessMs:** `*int64` 
+**consistency:** `*loonfs.Consistency` 
 
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -1772,7 +1751,7 @@ Searches file content with a regular expression, using the namespace's grep inde
 
 ```go
 request := &loonfs.GrepRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Pattern: "pattern",
     InodeID: loonfs.String(
         "ino_000000r0000013kje0d47gc8kw",
@@ -1796,7 +1775,7 @@ client.Files.Grep(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1880,23 +1859,12 @@ scan budget. The default is `false`.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
 How recently a first page confirms the namespace head that it reads. `eventual` (the
-default, unless the server's `consistency` setting is `strong`) reads at the head that the
-server confirmed last while that confirmation is younger than the maximum staleness, and
-`strong` confirms the head before the read. A later page reads at the first page's head.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+default) reads at the head that the server confirmed last while that confirmation is younger
+than the server's `max_staleness_ms`, and `strong` confirms the head before the read. A
+later page reads at the first page's head.
     
 </dd>
 </dl>
@@ -1937,7 +1905,7 @@ Returns the namespace's trash entries, oldest deletion first. An entry leaves th
 
 ```go
 request := &loonfs.ListTrashRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Trash.List(
     context.TODO(),
@@ -1957,7 +1925,7 @@ client.Trash.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -1981,23 +1949,11 @@ client.Trash.List(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read.
     
 </dd>
 </dl>
@@ -2038,7 +1994,7 @@ Returns the path entry for a visible inode, from the current state or an unexpir
 
 ```go
 request := &loonfs.GetInodeRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     InodeID: "ino_000000r0000013kje0d47gc8kw",
     SnapshotID: loonfs.String(
         "snp_0000000000000tfy68ekkbj6bx",
@@ -2062,7 +2018,7 @@ client.Inodes.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2070,7 +2026,7 @@ client.Inodes.Retrieve(
 <dl>
 <dd>
 
-**inodeID:** `string` — The inode ID.
+**inodeID:** `loonfs.InodeID` — The inode ID.
     
 </dd>
 </dl>
@@ -2097,23 +2053,12 @@ is `false`, as on every route that takes this parameter.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2153,7 +2098,7 @@ Lists one page of a directory's children, in canonical name key order, from the 
 
 ```go
 request := &loonfs.ListInodeChildrenRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     InodeID: "ino_000000r0000013kje0d47gc8kw",
     SnapshotID: loonfs.String(
         "snp_0000000000000tfy68ekkbj6bx",
@@ -2177,7 +2122,7 @@ client.Inodes.ListChildren(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2185,7 +2130,7 @@ client.Inodes.ListChildren(
 <dl>
 <dd>
 
-**inodeID:** `string` — The directory's inode ID.
+**inodeID:** `loonfs.InodeID` — The directory's inode ID.
     
 </dd>
 </dl>
@@ -2240,23 +2185,12 @@ directory's children only.
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2317,7 +2251,7 @@ client.Inodes.Content(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2325,7 +2259,7 @@ client.Inodes.Content(
 <dl>
 <dd>
 
-**inodeID:** `string` — The file's inode ID.
+**inodeID:** `loonfs.InodeID` — The file's inode ID.
     
 </dd>
 </dl>
@@ -2341,23 +2275,12 @@ client.Inodes.Content(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2405,7 +2328,7 @@ Authorizes a direct read of the current revision of a visible file inode, wherev
 
 ```go
 request := &loonfs.CreateDownloadByInodeRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     InodeID: "ino_000000r0000013kje0d47gc8kw",
 }
 client.Inodes.CreateDownload(
@@ -2426,7 +2349,7 @@ client.Inodes.CreateDownload(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2434,7 +2357,7 @@ client.Inodes.CreateDownload(
 <dl>
 <dd>
 
-**inodeID:** `string` — The file's inode ID.
+**inodeID:** `loonfs.InodeID` — The file's inode ID.
     
 </dd>
 </dl>
@@ -2442,23 +2365,12 @@ client.Inodes.CreateDownload(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-be, in milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2520,8 +2432,11 @@ Returns the retained revisions of a file inode. The file doesn't need a current 
 
 ```go
 request := &loonfs.ListFileRevisionsByInodeRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     InodeID: "ino_000000r0000013kje0d47gc8kw",
+    SnapshotID: loonfs.String(
+        "snp_0000000000000tfy68ekkbj6bx",
+    ),
 }
 client.Inodes.ListRevisions(
     context.TODO(),
@@ -2541,7 +2456,7 @@ client.Inodes.ListRevisions(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2549,7 +2464,7 @@ client.Inodes.ListRevisions(
 <dl>
 <dd>
 
-**inodeID:** `string` — The file's inode ID.
+**inodeID:** `loonfs.InodeID` — The file's inode ID.
     
 </dd>
 </dl>
@@ -2573,12 +2488,10 @@ client.Inodes.ListRevisions(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**snapshotID:** `*loonfs.SnapshotID` 
 
-How recently the read confirms the namespace head. `eventual` (the default, unless the
-server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-while that confirmation is younger than the maximum staleness, and `strong` confirms the
-head before the read.
+The snapshot whose state to list the file's revisions in. The listing starts at the
+revision that the snapshot captured.
     
 </dd>
 </dl>
@@ -2586,10 +2499,12 @@ head before the read.
 <dl>
 <dd>
 
-**maxStalenessMs:** `*int64` 
+**consistency:** `*loonfs.Consistency` 
 
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+How recently the read confirms the namespace head. `eventual` (the default) reads at the
+head that the server confirmed last while that confirmation is younger than the server's
+`max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2651,7 +2566,7 @@ client.Inodes.RevisionContent(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2659,7 +2574,7 @@ client.Inodes.RevisionContent(
 <dl>
 <dd>
 
-**inodeID:** `string` — The file's inode ID.
+**inodeID:** `loonfs.InodeID` — The file's inode ID.
     
 </dd>
 </dl>
@@ -2686,23 +2601,12 @@ in. The snapshot's manifest keeps the revision after the namespace's retention f
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
 How recently the read confirms the namespace head that it finds the revision in. `eventual`
-(the default, unless the server's `consistency` setting is `strong`) reads at the head that
-the server confirmed last while that confirmation is younger than the maximum staleness, and
-`strong` confirms the head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-milliseconds. The default is the server's `max_staleness_ms`.
+(the default) reads at the head that the server confirmed last while that confirmation is
+younger than the server's `max_staleness_ms`, and `strong` confirms the head before the
+read. It can't be combined with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2750,7 +2654,7 @@ Authorizes a direct read of one retained inode revision. With `snapshot_id`, the
 
 ```go
 request := &loonfs.CreateRevisionDownloadByInodeRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     InodeID: "ino_000000r0000013kje0d47gc8kw",
     RevisionNo: int64(1000000),
 }
@@ -2772,7 +2676,7 @@ client.Inodes.CreateRevisionDownload(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2780,7 +2684,7 @@ client.Inodes.CreateRevisionDownload(
 <dl>
 <dd>
 
-**inodeID:** `string` — The file's inode ID.
+**inodeID:** `loonfs.InodeID` — The file's inode ID.
     
 </dd>
 </dl>
@@ -2796,23 +2700,12 @@ client.Inodes.CreateRevisionDownload(
 <dl>
 <dd>
 
-**consistency:** `*loonfs.ReadConsistency` 
+**consistency:** `*loonfs.Consistency` 
 
 How recently the read confirms the namespace head that it finds the revision in. `eventual`
-(the default, unless the server's `consistency` setting is `strong`) reads at the head that
-the server confirmed last while that confirmation is younger than the maximum staleness,
-and `strong` confirms the head before the read. It can't be combined with `snapshot_id`.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**maxStalenessMs:** `*int64` 
-
-With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-be, in milliseconds. The default is the server's `max_staleness_ms`.
+(the default) reads at the head that the server confirmed last while that confirmation is
+younger than the server's `max_staleness_ms`, and `strong` confirms the head before the
+read. It can't be combined with `snapshot_id`.
     
 </dd>
 </dl>
@@ -2876,7 +2769,7 @@ Lists snapshots in snapshot ID order. The list leaves out expired snapshots, del
 
 ```go
 request := &loonfs.ListSnapshotsRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Snapshots.List(
     context.TODO(),
@@ -2896,7 +2789,7 @@ client.Snapshots.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -2952,7 +2845,7 @@ Creates a snapshot of the current namespace state. The server first folds any WA
 
 ```go
 request := &loonfs.CreateSnapshotRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Snapshots.Create(
     context.TODO(),
@@ -2972,7 +2865,7 @@ client.Snapshots.Create(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3034,7 +2927,7 @@ Returns one snapshot, as the snapshot listing returns it. A missing ID, the ID o
 
 ```go
 request := &loonfs.GetSnapshotRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     SnapshotID: "snp_0000000000000tfy68ekkbj6bx",
 }
 client.Snapshots.Retrieve(
@@ -3055,7 +2948,7 @@ client.Snapshots.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3087,7 +2980,7 @@ client.Snapshots.Retrieve(
 <dl>
 <dd>
 
-Deletes a snapshot by recording the server's current time as its delete time. From then on, the snapshot can't be read, forked, extended, or retrieved, and the snapshot listing leaves it out. Garbage collection can then reclaim its unreferenced manifest and runs after the grace window. Deleting a missing or deleted snapshot succeeds without a write, so repeating the request has the same result. The ID of a fork snapshot returns `snapshot_not_found`. Deletion stays available after the namespace is deleted.
+Deletes a snapshot by recording the server's current time as its delete time. From then on, the snapshot can't be read, forked, extended, or retrieved, and the snapshot listing leaves it out. Garbage collection can then reclaim its unreferenced manifest and runs after the grace window. Deleting a missing or deleted snapshot succeeds without a write, so repeating the request has the same result. The ID of a fork snapshot returns `snapshot_not_found`. Deletion stays available after the namespace is deleted, except to a request with principals, which returns `namespace_deleted`.
 </dd>
 </dl>
 </dd>
@@ -3103,7 +2996,7 @@ Deletes a snapshot by recording the server's current time as its delete time. Fr
 
 ```go
 request := &loonfs.DeleteSnapshotRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     SnapshotID: "snp_0000000000000tfy68ekkbj6bx",
 }
 client.Snapshots.Delete(
@@ -3124,7 +3017,7 @@ client.Snapshots.Delete(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3172,7 +3065,7 @@ Moves an unexpired snapshot's expiry to `ttl_ms` from the server's current time.
 
 ```go
 request := &loonfs.ExtendSnapshotRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     SnapshotID: "snp_0000000000000tfy68ekkbj6bx",
     TTLMs: int64(1000000),
 }
@@ -3194,7 +3087,7 @@ client.Snapshots.Extend(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3251,7 +3144,7 @@ Starts an upload session for content that a later commit can reference. A servic
 
 ```go
 request := &loonfs.CreateUploadRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Body: &loonfs.CreateUploadBody{
         DirectMultipart: &loonfs.CreateUploadBodyDirectMultipart{},
     },
@@ -3274,7 +3167,7 @@ client.Uploads.Create(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3322,8 +3215,8 @@ Returns an upload session. An open `direct_put` session includes a new presigned
 
 ```go
 request := &loonfs.GetUploadRequest{
-    NamespaceID: "namespace_id",
-    UploadID: "upload_id",
+    NamespaceID: "demo",
+    UploadID: "upl_2dhwp939xk9r7srv8t5cz5yw4c",
 }
 client.Uploads.Retrieve(
     context.TODO(),
@@ -3343,7 +3236,7 @@ client.Uploads.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3351,7 +3244,7 @@ client.Uploads.Retrieve(
 <dl>
 <dd>
 
-**uploadID:** `string` — The upload session ID.
+**uploadID:** `loonfs.UploadID` — The upload session ID.
     
 </dd>
 </dl>
@@ -3375,7 +3268,7 @@ client.Uploads.Retrieve(
 <dl>
 <dd>
 
-Aborts an open upload session and deletes the object that the session was writing. Repeating the request succeeds, but a completed session can't be aborted.
+Aborts an open upload session and deletes the object that the session was writing. Repeating the request succeeds, but a completed session can't be aborted. An abort still runs after the namespace is deleted, and returns `namespace_deleted` once the namespace is retired.
 </dd>
 </dl>
 </dd>
@@ -3391,8 +3284,8 @@ Aborts an open upload session and deletes the object that the session was writin
 
 ```go
 request := &loonfs.AbortUploadRequest{
-    NamespaceID: "namespace_id",
-    UploadID: "upload_id",
+    NamespaceID: "demo",
+    UploadID: "upl_2dhwp939xk9r7srv8t5cz5yw4c",
 }
 client.Uploads.Abort(
     context.TODO(),
@@ -3412,7 +3305,7 @@ client.Uploads.Abort(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3420,7 +3313,7 @@ client.Uploads.Abort(
 <dl>
 <dd>
 
-**uploadID:** `string` — The upload session ID.
+**uploadID:** `loonfs.UploadID` — The upload session ID.
     
 </dd>
 </dl>
@@ -3460,8 +3353,8 @@ Completes an upload. The request mode must match the mode that started the sessi
 
 ```go
 request := &loonfs.CompleteUploadRequest{
-    NamespaceID: "namespace_id",
-    UploadID: "upload_id",
+    NamespaceID: "demo",
+    UploadID: "upl_2dhwp939xk9r7srv8t5cz5yw4c",
     Body: &loonfs.CompleteUploadBody{
         DirectMultipart: &loonfs.CompleteUploadBodyDirectMultipart{
             Content: &loonfs.UploadContentClaim{
@@ -3502,7 +3395,7 @@ client.Uploads.Complete(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3510,7 +3403,7 @@ client.Uploads.Complete(
 <dl>
 <dd>
 
-**uploadID:** `string` — The upload session ID.
+**uploadID:** `loonfs.UploadID` — The upload session ID.
     
 </dd>
 </dl>
@@ -3558,8 +3451,8 @@ Returns one short-lived presigned URL for each requested part of an open `direct
 
 ```go
 request := &loonfs.SignUploadPartsRequest{
-    NamespaceID: "namespace_id",
-    UploadID: "upload_id",
+    NamespaceID: "demo",
+    UploadID: "upl_2dhwp939xk9r7srv8t5cz5yw4c",
     Parts: []*loonfs.UploadPartChecksumClaim{
         &loonfs.UploadPartChecksumClaim{
             Checksum: &loonfs.Checksum{
@@ -3588,7 +3481,7 @@ client.Uploads.SignParts(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3596,7 +3489,7 @@ client.Uploads.SignParts(
 <dl>
 <dd>
 
-**uploadID:** `string` — The upload session ID.
+**uploadID:** `loonfs.UploadID` — The upload session ID.
     
 </dd>
 </dl>
@@ -3645,7 +3538,7 @@ Returns namespace state together with the current manifest and visible WAL tail.
 
 ```go
 request := &maintenance.GetNamespaceDiagnosticsRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Maintenance.Diagnostics.Retrieve(
     context.TODO(),
@@ -3665,7 +3558,68 @@ client.Maintenance.Diagnostics.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Maintenance Due
+<details><summary><code>client.Maintenance.Due.Retrieve(NamespaceID) -> *loonfs.DueMaintenanceResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the maintenance that the namespace's writer has due: a fold of the WAL tail, a metadata compaction unit, an advance of the retention floor under the namespace's retention window, and, on a server whose configuration includes the grep index (whether or not its writer builds), index work. Each item that isn't due yet reports when it becomes due, as a Unix time in milliseconds on the server's clock, as `on_wal_growth` for a fold whose WAL tail has no commit, as `on_commit` for a retention advance on a namespace with no commit above its floor, or as `no_window` for a retention advance on a namespace without a retention window. The report is a read. It reads the namespace's current manifest and WAL tail from the store, and for a namespace with a retention window the first commit above the floor and no other commit, claims nothing, opens no writer session and writes nothing, so it costs the same whether or not the server has a writer session for the namespace (6 requests for an idle namespace whose manifest is cached). On a server whose configuration includes the grep index, the check of index work loads the namespace's newest manifest again (3 more requests), and for an active index it also reads the change feed above the index.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```go
+request := &maintenance.GetDueMaintenanceRequest{
+    NamespaceID: "demo",
+}
+client.Maintenance.Due.Retrieve(
+    context.TODO(),
+    request,
+)
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3706,7 +3660,7 @@ Reports whether the namespace's grep index is `disabled`, `backfilling`, or `act
 
 ```go
 request := &maintenance.GetGrepIndexRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Maintenance.GrepIndex.Retrieve(
     context.TODO(),
@@ -3726,7 +3680,7 @@ client.Maintenance.GrepIndex.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3750,7 +3704,7 @@ client.Maintenance.GrepIndex.Retrieve(
 <dl>
 <dd>
 
-Disables the namespace's grep index by publishing a namespace manifest whose grep entry lists no segments. Index maintenance stops when a step reads the disabled entry, and garbage collection reclaims the segments later. Repeating the request has the same result. If the grep entry is corrupt, the request replaces it with a disabled entry, so the index can be enabled again. If the entry has another version of the grep format, the request returns `index_corrupt` and leaves the entry unchanged. A deployment that doesn't maintain the grep index returns `not_supported`.
+Disables the namespace's grep index by publishing a namespace manifest whose grep entry lists no segments. The server publishes it as the namespace's writer, so it claims the namespace first when it isn't the writer. Index maintenance stops when a step reads the disabled entry, and garbage collection reclaims the segments later. Repeating the request has the same result. If the grep entry is corrupt, the request replaces it with a disabled entry, so the index can be enabled again. If the entry has another version of the grep format, the request returns `index_corrupt` and leaves the entry unchanged. A deployment that doesn't maintain the grep index returns `not_supported`.
 </dd>
 </dl>
 </dd>
@@ -3766,7 +3720,7 @@ Disables the namespace's grep index by publishing a namespace manifest whose gre
 
 ```go
 request := &maintenance.DisableGrepIndexRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Maintenance.GrepIndex.Disable(
     context.TODO(),
@@ -3786,7 +3740,7 @@ client.Maintenance.GrepIndex.Disable(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3810,7 +3764,7 @@ client.Maintenance.GrepIndex.Disable(
 <dl>
 <dd>
 
-Enables the namespace's grep index. A deployment that runs maintenance starts the backfill at the next maintenance interval and continues until the index is active. The response reports the index state read after the change. A new enable reports `backfilling`, with the sequence whose files the backfill reads, and an index that was already enabled reports its current status. Repeating the request has the same result. A deployment that doesn't maintain the grep index returns `not_supported`.
+Enables the namespace's grep index. The server publishes the change as the namespace's writer, so it claims the namespace first when it isn't the writer, and the reference server's writer in another process is fenced. On a server whose writer sessions build (its `writer_builds` setting), the server keeps the namespace's session, starts the backfill at the next maintenance interval, and continues until the index is active. On a server whose writer sessions don't build, the request only records the entry, the due report shows the index work as due, and a builder (a process that builds outside the writer) does the work and sends its result to the server as an `install` job. The response reports the index state read after the change. A new enable reports `backfilling`, with the sequence whose files the backfill reads, and an index that was already enabled reports its current status. Repeating the request has the same result. A deployment that doesn't maintain the grep index returns `not_supported`.
 </dd>
 </dl>
 </dd>
@@ -3826,7 +3780,7 @@ Enables the namespace's grep index. A deployment that runs maintenance starts th
 
 ```go
 request := &maintenance.EnableGrepIndexRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Maintenance.GrepIndex.Enable(
     context.TODO(),
@@ -3846,7 +3800,7 @@ client.Maintenance.GrepIndex.Enable(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3871,7 +3825,7 @@ client.Maintenance.GrepIndex.Enable(
 <dl>
 <dd>
 
-Runs one maintenance job for the namespace. The body's `kind` selects the job, which is one of `metadata`, `gc`, `retention`, or `retention_window`. The response includes the same `kind` and the job's result. A deleted namespace accepts only `gc`. A `metadata` job folds the WAL tail and compacts metadata until nothing is due, or until it publishes 16 compaction units. A compaction unit can take minutes, so the call can too. When the result's `outcome` is `due`, another `metadata` run continues the work. A `gc` job reads the current manifest, lists the snapshots, and then sweeps every object family under the namespace's prefix to the end, including the segments of extensions such as the grep index. The collection of the namespace's pool, which deletes content objects, upload records, and temporary objects, is a job of the pool. Each listing starts at the beginning, and the job doesn't keep a position to continue from. A `retention` job advances the retention floor to the folded manifest head, or to the one target that `to_seq` or `cutoff_at_ms` sets. A `retention_window` job sets the namespace's retention window to `retention_window_ms`, or clears it when the body doesn't include that field.
+Runs one maintenance job for the namespace. The body's `kind` selects the job, which is one of `metadata`, `gc`, `retention`, `retention_window`, or `install`. The response includes the same `kind` and the job's result. A deleted namespace accepts only `gc`. The `metadata`, `retention`, `retention_window`, and `install` jobs publish as the namespace's writer, so a server that isn't the namespace's writer claims the namespace first, and a writer in another process is fenced and its next request is retried. A `metadata` job folds the WAL tail and compacts metadata until nothing is due, or until it publishes 16 compaction units. On a server whose `writer_builds` setting is off, the job folds the tail when a fold is due and runs no compaction unit. A compaction unit can take minutes, so the call can too. When the result's `outcome` is `due`, another `metadata` run continues the work. A `gc` job reads the current manifest, lists the snapshots, and then sweeps every object family under the namespace's prefix to the end, including the segments of extensions such as the grep index. The collection of the namespace's pool, which deletes content objects and upload records, is a job of the pool. Each listing starts at the beginning, and the job doesn't keep a position to continue from. A `retention` job advances the retention floor to the folded manifest head, or to the one target that `to_seq`, `cutoff_at_ms`, or `window` sets, where `window` advances it under the namespace's own retention window. A `retention_window` job sets the namespace's retention window to `retention_window_ms`, or clears it when the body doesn't include that field. An `install` job installs `build`, a build result that a builder made outside the namespace's writer (a compaction unit's `metadata_compaction` result, or an extension's `extension` result, which lists its change of the extension's entry against the change number of the entry that the build started from, keeps each unchanged run by its number and each unchanged segment by its ID, and lists each added segment in full). It sends one HEAD for each output (each output segment, or each segment that an extension's result adds) and, when it installs, one manifest put, and returns `installed` with the number of the manifest that it published (`manifest_no`) and whether a compaction unit is due on it (`compaction_due`), or `refused` with the `reason`, which shows whether the builder plans again from the current manifest or builds again. A body that doesn't decode, a result planned from another namespace, a compaction unit's result without an input run or with an input run listed twice, a result that lists a run or a segment twice, an extension's result whose `state` has a member that core reads, and an extension other than `grep` on a server that builds the grep index return `invalid_request` before any store request. For an extension's result, the job then reads the extension's current entry through the writer session (2 requests in a session that has a position, or a load of the current manifest in one without), returns `refused` with `inputs_gone` when the result doesn't apply to that entry, and returns `invalid_request` when the extension can't read the entry after the change or that entry moves the index back, before any HEAD. A compaction unit's outputs' HEADs run before the claim, so its install to a namespace that doesn't exist returns `refused` with `output_missing`, while an extension's install returns the namespace's error from its read. A body within the 2 MiB limit lists at most about 6,000 segment descriptors, inputs and outputs together, so one install sends at most about 6,000 HEADs. An extension's result keeps a run in about 30 bytes and a segment in about 60, so its size follows its change, not the entry.
 </dd>
 </dl>
 </dd>
@@ -3887,7 +3841,7 @@ Runs one maintenance job for the namespace. The body's `kind` selects the job, w
 
 ```go
 request := &maintenance.CreateJobsRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
     Body: &loonfs.RunMaintenanceJobRequest{
         Gc: &loonfs.RunMaintenanceJobRequestGc{},
     },
@@ -3910,7 +3864,7 @@ client.Maintenance.Jobs.Create(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3919,6 +3873,67 @@ client.Maintenance.Jobs.Create(
 <dd>
 
 **request:** `*loonfs.RunMaintenanceJobRequest` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Maintenance WriterSession
+<details><summary><code>client.Maintenance.WriterSession.Release(NamespaceID) -> *loonfs.ReleaseWriterSessionResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Closes this server's writer session of the namespace, for a planned move of the namespace to another server. The server refuses new work through the session, waits for the commits that the session admitted and for a running fold, cancels the session's metadata compaction, and then folds the commits left in the session's WAL tail, so the next writer doesn't replay them. The release never claims the namespace. It folds only from the position that the session keeps, under the session's writer epoch, so a session whose tail has no commit, or that has no position (it hasn't published since it opened, or it dropped its position after a put whose outcome is unknown or a failed load), closes without a store request, and reports `tail_folded` as `false` when it had no position. A request that already had the session's handle fails with 503 `writer_session_closed`. A request that arrives during the release waits for it and then opens a new session, and that session's first publication claims the namespace back, as does any later request to this server that claims (a write, a maintenance job, a grep index enable or disable, a deletion, a snapshot that folds, or an operation of this server's maintenance round when the server sends operations), so stop every such request to this server before you release it. The response's `outcome` is `released`, with the commits that the release waited for and whether it left the tail folded (`tail_folded`), when the server had an open writer session for the namespace and closed it, and `not_writer` when it had none (including a session that another writer fenced, and a namespace that doesn't exist). A release that arrives while another runs joins it and returns its outcome, and a release sent after it ended returns `not_writer`. A release that reaches the server during its shutdown returns 503 `shutting_down` and closes nothing, because the shutdown closes every session. If the connection ends while the release runs, the close goes on to its end.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```go
+request := &maintenance.ReleaseWriterSessionRequest{
+    NamespaceID: "demo",
+}
+client.Maintenance.WriterSession.Release(
+    context.TODO(),
+    request,
+)
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -3959,7 +3974,7 @@ Lists every snapshot, user snapshots and fork snapshots, in snapshot ID order. T
 
 ```go
 request := &maintenance.ListSnapshotRecordsRequest{
-    NamespaceID: "namespace_id",
+    NamespaceID: "demo",
 }
 client.Maintenance.Snapshots.List(
     context.TODO(),
@@ -3979,7 +3994,7 @@ client.Maintenance.Snapshots.List(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -4035,8 +4050,8 @@ Returns one existing snapshot of any owner, as the snapshot inventory lists it, 
 
 ```go
 request := &maintenance.GetSnapshotRecordRequest{
-    NamespaceID: "namespace_id",
-    SnapshotID: "snapshot_id",
+    NamespaceID: "demo",
+    SnapshotID: "snp_0000000000000tfy68ekkbj6bx",
 }
 client.Maintenance.Snapshots.Retrieve(
     context.TODO(),
@@ -4056,7 +4071,7 @@ client.Maintenance.Snapshots.Retrieve(
 <dl>
 <dd>
 
-**namespaceID:** `string` — The namespace ID.
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -4064,7 +4079,7 @@ client.Maintenance.Snapshots.Retrieve(
 <dl>
 <dd>
 
-**snapshotID:** `string` — The snapshot ID.
+**snapshotID:** `loonfs.SnapshotID` — The snapshot ID.
     
 </dd>
 </dl>
@@ -4077,7 +4092,7 @@ client.Maintenance.Snapshots.Retrieve(
 </details>
 
 ## Maintenance Store
-<details><summary><code>client.Maintenance.Store.Probe(request) -> *loonfs.StoreProbeResponse</code></summary>
+<details><summary><code>client.Maintenance.Store.Probe(request) -> *loonfs.ProbeStoreResponse</code></summary>
 <dl>
 <dd>
 
@@ -4125,7 +4140,7 @@ client.Maintenance.Store.Probe(
 <dl>
 <dd>
 
-**request:** `loonfs.StoreProbeRequest` 
+**request:** `loonfs.ProbeStoreRequest` 
     
 </dd>
 </dl>
@@ -4150,7 +4165,7 @@ client.Maintenance.Store.Probe(
 <dl>
 <dd>
 
-Runs one maintenance job for the pool. The body's `kind` selects the job, which is `gc`. The response includes the same `kind` and the job's result. A `gc` job lists the pool's upload sessions and member entries, reads the roots of every member of the pool, and then sweeps the pool's content objects, upload records, and temporary objects to the end. Each listing starts at the beginning, and the job doesn't keep a position to continue from.
+Runs one maintenance job for the pool. The body's `kind` selects the job, which is `gc`. The response includes the same `kind` and the job's result. A `gc` job lists the pool's upload sessions and member entries, reads the roots of every member of the pool, and then sweeps the pool's content objects and upload records to the end. Each listing starts at the beginning, and the job doesn't keep a position to continue from.
 </dd>
 </dl>
 </dd>
@@ -4166,7 +4181,7 @@ Runs one maintenance job for the pool. The body's `kind` selects the job, which 
 
 ```go
 request := &pools.CreateJobsRequest{
-    PoolID: "pool_id",
+    PoolID: "pool_3s0drmj8em84yb4mnetqkz2j0x",
     Body: &loonfs.RunPoolMaintenanceJobRequest{
         Gc: &loonfs.RunPoolMaintenanceJobRequestGc{},
     },
@@ -4189,7 +4204,7 @@ client.Maintenance.Pools.Jobs.Create(
 <dl>
 <dd>
 
-**poolID:** `string` — The pool ID.
+**poolID:** `loonfs.PoolID` — The pool ID.
     
 </dd>
 </dl>
