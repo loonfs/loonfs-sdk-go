@@ -10,12 +10,11 @@ import (
 )
 
 var (
-	getFileContentByInodeRequestFieldRange          = big.NewInt(1 << 0)
-	getFileContentByInodeRequestFieldNamespaceID    = big.NewInt(1 << 1)
-	getFileContentByInodeRequestFieldInodeID        = big.NewInt(1 << 2)
-	getFileContentByInodeRequestFieldSnapshotID     = big.NewInt(1 << 3)
-	getFileContentByInodeRequestFieldConsistency    = big.NewInt(1 << 4)
-	getFileContentByInodeRequestFieldMaxStalenessMs = big.NewInt(1 << 5)
+	getFileContentByInodeRequestFieldRange       = big.NewInt(1 << 0)
+	getFileContentByInodeRequestFieldNamespaceID = big.NewInt(1 << 1)
+	getFileContentByInodeRequestFieldInodeID     = big.NewInt(1 << 2)
+	getFileContentByInodeRequestFieldSnapshotID  = big.NewInt(1 << 3)
+	getFileContentByInodeRequestFieldConsistency = big.NewInt(1 << 4)
 )
 
 type GetFileContentByInodeRequest struct {
@@ -27,14 +26,11 @@ type GetFileContentByInodeRequest struct {
 	InodeID InodeID `json:"-" url:"-"`
 	// The snapshot whose captured file revision to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -77,25 +73,17 @@ func (g *GetFileContentByInodeRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileContentByInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetFileContentByInodeRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getFileContentByInodeRequestFieldConsistency)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileContentByInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getFileContentByInodeRequestFieldMaxStalenessMs)
-}
-
 var (
-	createDownloadByInodeRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	createDownloadByInodeRequestFieldInodeID        = big.NewInt(1 << 1)
-	createDownloadByInodeRequestFieldConsistency    = big.NewInt(1 << 2)
-	createDownloadByInodeRequestFieldMaxStalenessMs = big.NewInt(1 << 3)
-	createDownloadByInodeRequestFieldSnapshotID     = big.NewInt(1 << 4)
-	createDownloadByInodeRequestFieldStartOffset    = big.NewInt(1 << 5)
+	createDownloadByInodeRequestFieldNamespaceID = big.NewInt(1 << 0)
+	createDownloadByInodeRequestFieldInodeID     = big.NewInt(1 << 1)
+	createDownloadByInodeRequestFieldConsistency = big.NewInt(1 << 2)
+	createDownloadByInodeRequestFieldSnapshotID  = big.NewInt(1 << 3)
+	createDownloadByInodeRequestFieldStartOffset = big.NewInt(1 << 4)
 )
 
 type CreateDownloadByInodeRequest struct {
@@ -103,14 +91,11 @@ type CreateDownloadByInodeRequest struct {
 	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The file's inode ID.
 	InodeID InodeID `json:"-" url:"-"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"consistency,omitempty" url:"-"`
-	// With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-	// be, in milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"max_staleness_ms,omitempty" url:"-"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"consistency,omitempty" url:"-"`
 	// A snapshot to read the file from. The download reads the revision that the snapshot
 	// captured.
 	SnapshotID *SnapshotID `json:"snapshot_id,omitempty" url:"-"`
@@ -145,16 +130,9 @@ func (c *CreateDownloadByInodeRequest) SetInodeID(inodeID InodeID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateDownloadByInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (c *CreateDownloadByInodeRequest) SetConsistency(consistency *Consistency) {
 	c.Consistency = consistency
 	c.require(createDownloadByInodeRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateDownloadByInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	c.MaxStalenessMs = maxStalenessMs
-	c.require(createDownloadByInodeRequestFieldMaxStalenessMs)
 }
 
 // SetSnapshotID sets the SnapshotID field and marks it as non-optional;
@@ -193,13 +171,12 @@ func (c *CreateDownloadByInodeRequest) MarshalJSON() ([]byte, error) {
 }
 
 var (
-	createRevisionDownloadByInodeRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	createRevisionDownloadByInodeRequestFieldInodeID        = big.NewInt(1 << 1)
-	createRevisionDownloadByInodeRequestFieldRevisionNo     = big.NewInt(1 << 2)
-	createRevisionDownloadByInodeRequestFieldConsistency    = big.NewInt(1 << 3)
-	createRevisionDownloadByInodeRequestFieldMaxStalenessMs = big.NewInt(1 << 4)
-	createRevisionDownloadByInodeRequestFieldSnapshotID     = big.NewInt(1 << 5)
-	createRevisionDownloadByInodeRequestFieldStartOffset    = big.NewInt(1 << 6)
+	createRevisionDownloadByInodeRequestFieldNamespaceID = big.NewInt(1 << 0)
+	createRevisionDownloadByInodeRequestFieldInodeID     = big.NewInt(1 << 1)
+	createRevisionDownloadByInodeRequestFieldRevisionNo  = big.NewInt(1 << 2)
+	createRevisionDownloadByInodeRequestFieldConsistency = big.NewInt(1 << 3)
+	createRevisionDownloadByInodeRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	createRevisionDownloadByInodeRequestFieldStartOffset = big.NewInt(1 << 5)
 )
 
 type CreateRevisionDownloadByInodeRequest struct {
@@ -210,13 +187,10 @@ type CreateRevisionDownloadByInodeRequest struct {
 	// The revision number.
 	RevisionNo RevisionNo `json:"-" url:"-"`
 	// How recently the read confirms the namespace head that it finds the revision in. `eventual`
-	// (the default, unless the server's `consistency` setting is `strong`) reads at the head that
-	// the server confirmed last while that confirmation is younger than the maximum staleness,
-	// and `strong` confirms the head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"consistency,omitempty" url:"-"`
-	// With `consistency` set to `eventual`, how old the server's last confirmation of the head can
-	// be, in milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"max_staleness_ms,omitempty" url:"-"`
+	// (the default) reads at the head that the server confirmed last while that confirmation is
+	// younger than the server's `max_staleness_ms`, and `strong` confirms the head before the
+	// read. It can't be combined with `snapshot_id`.
+	Consistency *Consistency `json:"consistency,omitempty" url:"-"`
 	// A snapshot to find the revision in instead of the live head. The snapshot keeps the
 	// revision readable after the namespace's retention floor passes it, and a revision committed
 	// after the snapshot returns `revision_not_found`.
@@ -259,16 +233,9 @@ func (c *CreateRevisionDownloadByInodeRequest) SetRevisionNo(revisionNo Revision
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateRevisionDownloadByInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (c *CreateRevisionDownloadByInodeRequest) SetConsistency(consistency *Consistency) {
 	c.Consistency = consistency
 	c.require(createRevisionDownloadByInodeRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CreateRevisionDownloadByInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	c.MaxStalenessMs = maxStalenessMs
-	c.require(createRevisionDownloadByInodeRequestFieldMaxStalenessMs)
 }
 
 // SetSnapshotID sets the SnapshotID field and marks it as non-optional;
@@ -315,7 +282,6 @@ var (
 	listInodeChildrenRequestFieldRecursive         = big.NewInt(1 << 5)
 	listInodeChildrenRequestFieldSnapshotID        = big.NewInt(1 << 6)
 	listInodeChildrenRequestFieldConsistency       = big.NewInt(1 << 7)
-	listInodeChildrenRequestFieldMaxStalenessMs    = big.NewInt(1 << 8)
 )
 
 type ListInodeChildrenRequest struct {
@@ -336,14 +302,11 @@ type ListInodeChildrenRequest struct {
 	Recursive *bool `json:"-" url:"recursive,omitempty"`
 	// The snapshot whose captured directory state to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -407,26 +370,18 @@ func (l *ListInodeChildrenRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListInodeChildrenRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListInodeChildrenRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listInodeChildrenRequestFieldConsistency)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListInodeChildrenRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listInodeChildrenRequestFieldMaxStalenessMs)
-}
-
 var (
-	listFileRevisionsByInodeRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	listFileRevisionsByInodeRequestFieldInodeID        = big.NewInt(1 << 1)
-	listFileRevisionsByInodeRequestFieldLimit          = big.NewInt(1 << 2)
-	listFileRevisionsByInodeRequestFieldCursor         = big.NewInt(1 << 3)
-	listFileRevisionsByInodeRequestFieldSnapshotID     = big.NewInt(1 << 4)
-	listFileRevisionsByInodeRequestFieldConsistency    = big.NewInt(1 << 5)
-	listFileRevisionsByInodeRequestFieldMaxStalenessMs = big.NewInt(1 << 6)
+	listFileRevisionsByInodeRequestFieldNamespaceID = big.NewInt(1 << 0)
+	listFileRevisionsByInodeRequestFieldInodeID     = big.NewInt(1 << 1)
+	listFileRevisionsByInodeRequestFieldLimit       = big.NewInt(1 << 2)
+	listFileRevisionsByInodeRequestFieldCursor      = big.NewInt(1 << 3)
+	listFileRevisionsByInodeRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	listFileRevisionsByInodeRequestFieldConsistency = big.NewInt(1 << 5)
 )
 
 type ListFileRevisionsByInodeRequest struct {
@@ -441,14 +396,11 @@ type ListFileRevisionsByInodeRequest struct {
 	// The snapshot whose state to list the file's revisions in. The listing starts at the
 	// revision that the snapshot captured.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -498,16 +450,9 @@ func (l *ListFileRevisionsByInodeRequest) SetSnapshotID(snapshotID *SnapshotID) 
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListFileRevisionsByInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListFileRevisionsByInodeRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listFileRevisionsByInodeRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListFileRevisionsByInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listFileRevisionsByInodeRequestFieldMaxStalenessMs)
 }
 
 var (
@@ -516,7 +461,6 @@ var (
 	getInodeRequestFieldIncludeAttributes = big.NewInt(1 << 2)
 	getInodeRequestFieldSnapshotID        = big.NewInt(1 << 3)
 	getInodeRequestFieldConsistency       = big.NewInt(1 << 4)
-	getInodeRequestFieldMaxStalenessMs    = big.NewInt(1 << 5)
 )
 
 type GetInodeRequest struct {
@@ -529,14 +473,11 @@ type GetInodeRequest struct {
 	IncludeAttributes *bool `json:"-" url:"include_attributes,omitempty"`
 	// The snapshot whose captured path state to read.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read. It can't be combined
+	// with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -579,26 +520,18 @@ func (g *GetInodeRequest) SetSnapshotID(snapshotID *SnapshotID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetInodeRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getInodeRequestFieldConsistency)
 }
 
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getInodeRequestFieldMaxStalenessMs)
-}
-
 var (
-	getFileRevisionContentByInodeRequestFieldRange          = big.NewInt(1 << 0)
-	getFileRevisionContentByInodeRequestFieldNamespaceID    = big.NewInt(1 << 1)
-	getFileRevisionContentByInodeRequestFieldInodeID        = big.NewInt(1 << 2)
-	getFileRevisionContentByInodeRequestFieldRevisionNo     = big.NewInt(1 << 3)
-	getFileRevisionContentByInodeRequestFieldSnapshotID     = big.NewInt(1 << 4)
-	getFileRevisionContentByInodeRequestFieldConsistency    = big.NewInt(1 << 5)
-	getFileRevisionContentByInodeRequestFieldMaxStalenessMs = big.NewInt(1 << 6)
+	getFileRevisionContentByInodeRequestFieldRange       = big.NewInt(1 << 0)
+	getFileRevisionContentByInodeRequestFieldNamespaceID = big.NewInt(1 << 1)
+	getFileRevisionContentByInodeRequestFieldInodeID     = big.NewInt(1 << 2)
+	getFileRevisionContentByInodeRequestFieldRevisionNo  = big.NewInt(1 << 3)
+	getFileRevisionContentByInodeRequestFieldSnapshotID  = big.NewInt(1 << 4)
+	getFileRevisionContentByInodeRequestFieldConsistency = big.NewInt(1 << 5)
 )
 
 type GetFileRevisionContentByInodeRequest struct {
@@ -614,13 +547,10 @@ type GetFileRevisionContentByInodeRequest struct {
 	// in. The snapshot's manifest keeps the revision after the namespace's retention floor passes it.
 	SnapshotID *SnapshotID `json:"-" url:"snapshot_id,omitempty"`
 	// How recently the read confirms the namespace head that it finds the revision in. `eventual`
-	// (the default, unless the server's `consistency` setting is `strong`) reads at the head that
-	// the server confirmed last while that confirmation is younger than the maximum staleness, and
-	// `strong` confirms the head before the read. It can't be combined with `snapshot_id`.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// (the default) reads at the head that the server confirmed last while that confirmation is
+	// younger than the server's `max_staleness_ms`, and `strong` confirms the head before the
+	// read. It can't be combined with `snapshot_id`.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -670,16 +600,9 @@ func (g *GetFileRevisionContentByInodeRequest) SetSnapshotID(snapshotID *Snapsho
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileRevisionContentByInodeRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetFileRevisionContentByInodeRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getFileRevisionContentByInodeRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetFileRevisionContentByInodeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getFileRevisionContentByInodeRequestFieldMaxStalenessMs)
 }
 
 // The signed object ranges for one revision of an inode.

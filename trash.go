@@ -10,11 +10,10 @@ import (
 )
 
 var (
-	listTrashRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	listTrashRequestFieldLimit          = big.NewInt(1 << 1)
-	listTrashRequestFieldCursor         = big.NewInt(1 << 2)
-	listTrashRequestFieldConsistency    = big.NewInt(1 << 3)
-	listTrashRequestFieldMaxStalenessMs = big.NewInt(1 << 4)
+	listTrashRequestFieldNamespaceID = big.NewInt(1 << 0)
+	listTrashRequestFieldLimit       = big.NewInt(1 << 1)
+	listTrashRequestFieldCursor      = big.NewInt(1 << 2)
+	listTrashRequestFieldConsistency = big.NewInt(1 << 3)
 )
 
 type ListTrashRequest struct {
@@ -24,14 +23,10 @@ type ListTrashRequest struct {
 	Limit *int `json:"-" url:"limit,omitempty"`
 	// The opaque cursor that the previous page returned.
 	Cursor *string `json:"-" url:"cursor,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -67,16 +62,9 @@ func (l *ListTrashRequest) SetCursor(cursor *string) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListTrashRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListTrashRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listTrashRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListTrashRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listTrashRequestFieldMaxStalenessMs)
 }
 
 // One page of the namespace's trash.

@@ -19,8 +19,8 @@ type CreateNamespaceRequest struct {
 	// response's `namespace_id` is the new namespace's ID.
 	NamespaceID *NamespaceID `json:"namespace_id,omitempty" url:"-"`
 	// The namespace's retention window, in milliseconds, which must be at least the grace window
-	// (86400000, which is 24 hours). The reference server's maintenance sweep uses this window
-	// for the namespace. Without this field, the namespace's window is the server's default
+	// (86400000, which is 24 hours). An advance of the floor under the namespace's window, such
+	// as the reference server's maintenance round sends, uses this window. Without this field, the namespace's window is the server's default
 	// window, if the server has one, which the capability document reports as
 	// `namespace.default_retention_window_ms`. A `retention_window` maintenance job can change
 	// or clear the window later.
@@ -374,7 +374,6 @@ var (
 	getNextMergeRangeRequestFieldNamespaceID       = big.NewInt(1 << 0)
 	getNextMergeRangeRequestFieldSourceNamespaceID = big.NewInt(1 << 1)
 	getNextMergeRangeRequestFieldConsistency       = big.NewInt(1 << 2)
-	getNextMergeRangeRequestFieldMaxStalenessMs    = big.NewInt(1 << 3)
 )
 
 type GetNextMergeRangeRequest struct {
@@ -384,13 +383,10 @@ type GetNextMergeRangeRequest struct {
 	// namespace, or the fork that a rebase replays into the namespace.
 	SourceNamespaceID NamespaceID `json:"-" url:"source_namespace_id"`
 	// How recently the read confirms the heads of the namespace and the fork. `eventual` (the
-	// default, unless the server's `consistency` setting is `strong`) reads at the heads that the
-	// server confirmed last while those confirmations are younger than the maximum staleness, and
-	// `strong` confirms both heads before the read.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of a head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// default) reads at the heads that the server confirmed last while those confirmations are
+	// younger than the server's `max_staleness_ms`, and `strong` confirms both heads before the
+	// read.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -419,16 +415,9 @@ func (g *GetNextMergeRangeRequest) SetSourceNamespaceID(sourceNamespaceID Namesp
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetNextMergeRangeRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetNextMergeRangeRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getNextMergeRangeRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetNextMergeRangeRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getNextMergeRangeRequestFieldMaxStalenessMs)
 }
 
 var (
@@ -521,22 +510,17 @@ func (r *ReplayForkRequest) MarshalJSON() ([]byte, error) {
 }
 
 var (
-	getNamespaceRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	getNamespaceRequestFieldConsistency    = big.NewInt(1 << 1)
-	getNamespaceRequestFieldMaxStalenessMs = big.NewInt(1 << 2)
+	getNamespaceRequestFieldNamespaceID = big.NewInt(1 << 0)
+	getNamespaceRequestFieldConsistency = big.NewInt(1 << 1)
 )
 
 type GetNamespaceRequest struct {
 	// The namespace ID.
 	NamespaceID NamespaceID `json:"-" url:"-"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -558,16 +542,9 @@ func (g *GetNamespaceRequest) SetNamespaceID(namespaceID NamespaceID) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetNamespaceRequest) SetConsistency(consistency *ReadConsistency) {
+func (g *GetNamespaceRequest) SetConsistency(consistency *Consistency) {
 	g.Consistency = consistency
 	g.require(getNamespaceRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (g *GetNamespaceRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	g.MaxStalenessMs = maxStalenessMs
-	g.require(getNamespaceRequestFieldMaxStalenessMs)
 }
 
 // The result of deleting a namespace.
@@ -1132,8 +1109,8 @@ type NamespaceMetadata struct {
 	// or any later one, and the feed returns the changes committed after it.
 	RetentionFloorSeq CommitSeq `json:"retention_floor_seq" url:"retention_floor_seq"`
 	// The namespace's retention window, in milliseconds. Only a namespace with a window has this
-	// field. The reference server's maintenance sweep doesn't advance the floor of a namespace
-	// without a window.
+	// field. An advance under the namespace's window, such as the reference server's
+	// maintenance round sends, doesn't move the floor of a namespace without a window.
 	RetentionWindowMs *int64 `json:"retention_window_ms,omitempty" url:"retention_window_ms,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
@@ -1311,6 +1288,181 @@ func (n *NamespaceMetadata) String() string {
 	return fmt.Sprintf("%#v", n)
 }
 
+// A rebase's new fork already merged the fork's work into the namespace, so a merge or a
+// rebase of the fork returns `invalid_request`. To continue, a caller forks the namespace
+// again and copies the changes that it wants to keep.
+var (
+	nextMergeRangeOutcomeCoveredFieldCoveredByNamespaceID = big.NewInt(1 << 0)
+	nextMergeRangeOutcomeCoveredFieldForkPointSeq         = big.NewInt(1 << 1)
+	nextMergeRangeOutcomeCoveredFieldMerge                = big.NewInt(1 << 2)
+	nextMergeRangeOutcomeCoveredFieldNamespaceID          = big.NewInt(1 << 3)
+	nextMergeRangeOutcomeCoveredFieldSourceHeadSeq        = big.NewInt(1 << 4)
+	nextMergeRangeOutcomeCoveredFieldSourceNamespaceID    = big.NewInt(1 << 5)
+)
+
+type NextMergeRangeOutcomeCovered struct {
+	// The rebase's new fork whose merge covered `merge`.
+	CoveredByNamespaceID NamespaceID `json:"covered_by_namespace_id" url:"covered_by_namespace_id"`
+	// The sequence that the fork was made at, of the namespace or, for a rebase's new fork, of
+	// the namespace that the rebase forked.
+	ForkPointSeq CommitSeq `json:"fork_point_seq" url:"fork_point_seq"`
+	// The fork's newest range in the namespace's merge index, which the new fork's replay
+	// commits applied.
+	Merge *Merge `json:"merge" url:"merge"`
+	// The namespace that the fork merges into (or, for a rebase, the rebase's new fork).
+	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
+	// The fork's head sequence when the server read it.
+	SourceHeadSeq CommitSeq `json:"source_head_seq" url:"source_head_seq"`
+	// The fork whose next merge range was queried.
+	SourceNamespaceID NamespaceID `json:"source_namespace_id" url:"source_namespace_id"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetCoveredByNamespaceID() NamespaceID {
+	if n == nil {
+		return ""
+	}
+	return n.CoveredByNamespaceID
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetForkPointSeq() CommitSeq {
+	if n == nil {
+		return 0
+	}
+	return n.ForkPointSeq
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetMerge() *Merge {
+	if n == nil {
+		return nil
+	}
+	return n.Merge
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetNamespaceID() NamespaceID {
+	if n == nil {
+		return ""
+	}
+	return n.NamespaceID
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetSourceHeadSeq() CommitSeq {
+	if n == nil {
+		return 0
+	}
+	return n.SourceHeadSeq
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetSourceNamespaceID() NamespaceID {
+	if n == nil {
+		return ""
+	}
+	return n.SourceNamespaceID
+}
+
+func (n *NextMergeRangeOutcomeCovered) GetExtraProperties() map[string]interface{} {
+	if n == nil {
+		return nil
+	}
+	return n.extraProperties
+}
+
+func (n *NextMergeRangeOutcomeCovered) require(field *big.Int) {
+	if n.explicitFields == nil {
+		n.explicitFields = big.NewInt(0)
+	}
+	n.explicitFields.Or(n.explicitFields, field)
+}
+
+// SetCoveredByNamespaceID sets the CoveredByNamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetCoveredByNamespaceID(coveredByNamespaceID NamespaceID) {
+	n.CoveredByNamespaceID = coveredByNamespaceID
+	n.require(nextMergeRangeOutcomeCoveredFieldCoveredByNamespaceID)
+}
+
+// SetForkPointSeq sets the ForkPointSeq field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetForkPointSeq(forkPointSeq CommitSeq) {
+	n.ForkPointSeq = forkPointSeq
+	n.require(nextMergeRangeOutcomeCoveredFieldForkPointSeq)
+}
+
+// SetMerge sets the Merge field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetMerge(merge *Merge) {
+	n.Merge = merge
+	n.require(nextMergeRangeOutcomeCoveredFieldMerge)
+}
+
+// SetNamespaceID sets the NamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetNamespaceID(namespaceID NamespaceID) {
+	n.NamespaceID = namespaceID
+	n.require(nextMergeRangeOutcomeCoveredFieldNamespaceID)
+}
+
+// SetSourceHeadSeq sets the SourceHeadSeq field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetSourceHeadSeq(sourceHeadSeq CommitSeq) {
+	n.SourceHeadSeq = sourceHeadSeq
+	n.require(nextMergeRangeOutcomeCoveredFieldSourceHeadSeq)
+}
+
+// SetSourceNamespaceID sets the SourceNamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeCovered) SetSourceNamespaceID(sourceNamespaceID NamespaceID) {
+	n.SourceNamespaceID = sourceNamespaceID
+	n.require(nextMergeRangeOutcomeCoveredFieldSourceNamespaceID)
+}
+
+func (n *NextMergeRangeOutcomeCovered) UnmarshalJSON(data []byte) error {
+	type unmarshaler NextMergeRangeOutcomeCovered
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NextMergeRangeOutcomeCovered(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NextMergeRangeOutcomeCovered) MarshalJSON() ([]byte, error) {
+	type embed NextMergeRangeOutcomeCovered
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*n),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, n.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (n *NextMergeRangeOutcomeCovered) String() string {
+	if n == nil {
+		return "<nil>"
+	}
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
 // The fork point is below the namespace's retention floor, so a merge of the fork returns
 // `below_retention_floor`. The outcome doesn't say where the next merge would start, because
 // a compaction might have removed the fork's newest merge from the namespace's merge index.
@@ -1469,7 +1621,7 @@ func (n *NextMergeRangeOutcomeForkPointBelowFloor) String() string {
 	return fmt.Sprintf("%#v", n)
 }
 
-// The floors allow the next merge.
+// The fork can merge again.
 var (
 	nextMergeRangeOutcomeOpenFieldForkPointSeq      = big.NewInt(1 << 0)
 	nextMergeRangeOutcomeOpenFieldMerge             = big.NewInt(1 << 1)
@@ -1483,8 +1635,8 @@ type NextMergeRangeOutcomeOpen struct {
 	// The sequence that the fork was made at, of the namespace or, for a rebase's new fork, of
 	// the namespace that the rebase forked.
 	ForkPointSeq CommitSeq `json:"fork_point_seq" url:"fork_point_seq"`
-	// The fork's newest merge into the namespace, which the next merge continues. It's
-	// absent before the fork's first merge. In a rebase's new fork, it's the fork's newest
+	// The fork's newest range in the namespace's merge index, which the next merge
+	// continues. It's absent before the fork's first merge. In a rebase's new fork, it's the fork's newest
 	// replay commit, never a merge that the new fork inherited.
 	Merge *Merge `json:"merge,omitempty" url:"merge,omitempty"`
 	// The namespace that the fork merges into (or, for a rebase, the rebase's new fork).
@@ -1662,8 +1814,8 @@ type NextMergeRangeOutcomeRangeStartBelowFloor struct {
 	// The sequence that the fork was made at, of the namespace or, for a rebase's new fork, of
 	// the namespace that the rebase forked.
 	ForkPointSeq CommitSeq `json:"fork_point_seq" url:"fork_point_seq"`
-	// The fork's newest merge into the namespace, as for `open`. It's absent before the
-	// fork's first merge.
+	// The fork's newest range in the namespace's merge index, as for `open`. It's absent
+	// before the fork's first merge.
 	Merge *Merge `json:"merge,omitempty" url:"merge,omitempty"`
 	// The namespace that the fork merges into (or, for a rebase, the rebase's new fork).
 	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
@@ -1840,6 +1992,7 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) String() string {
 // Where a fork's next merge into a namespace starts.
 type NextMergeRangeResponse struct {
 	Outcome              string
+	Covered              *NextMergeRangeOutcomeCovered
 	ForkPointBelowFloor  *NextMergeRangeOutcomeForkPointBelowFloor
 	Open                 *NextMergeRangeOutcomeOpen
 	RangeStartBelowFloor *NextMergeRangeOutcomeRangeStartBelowFloor
@@ -1852,6 +2005,13 @@ func (n *NextMergeRangeResponse) GetOutcome() string {
 		return ""
 	}
 	return n.Outcome
+}
+
+func (n *NextMergeRangeResponse) GetCovered() *NextMergeRangeOutcomeCovered {
+	if n == nil {
+		return nil
+	}
+	return n.Covered
 }
 
 func (n *NextMergeRangeResponse) GetForkPointBelowFloor() *NextMergeRangeOutcomeForkPointBelowFloor {
@@ -1887,6 +2047,12 @@ func (n *NextMergeRangeResponse) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("%T did not include discriminant outcome", n)
 	}
 	switch unmarshaler.Outcome {
+	case "covered":
+		value := new(NextMergeRangeOutcomeCovered)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Covered = value
 	case "fork_point_below_floor":
 		value := new(NextMergeRangeOutcomeForkPointBelowFloor)
 		if err := json.Unmarshal(data, &value); err != nil {
@@ -1914,6 +2080,9 @@ func (n NextMergeRangeResponse) MarshalJSON() ([]byte, error) {
 	if err := n.validate(); err != nil {
 		return nil, err
 	}
+	if n.Covered != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Covered, "outcome", "covered")
+	}
 	if n.ForkPointBelowFloor != nil {
 		return internal.MarshalJSONWithExtraProperty(n.ForkPointBelowFloor, "outcome", "fork_point_below_floor")
 	}
@@ -1930,12 +2099,16 @@ func (n NextMergeRangeResponse) MarshalJSON() ([]byte, error) {
 }
 
 type NextMergeRangeResponseVisitor interface {
+	VisitCovered(*NextMergeRangeOutcomeCovered) error
 	VisitForkPointBelowFloor(*NextMergeRangeOutcomeForkPointBelowFloor) error
 	VisitOpen(*NextMergeRangeOutcomeOpen) error
 	VisitRangeStartBelowFloor(*NextMergeRangeOutcomeRangeStartBelowFloor) error
 }
 
 func (n *NextMergeRangeResponse) Accept(visitor NextMergeRangeResponseVisitor) error {
+	if n.Covered != nil {
+		return visitor.VisitCovered(n.Covered)
+	}
 	if n.ForkPointBelowFloor != nil {
 		return visitor.VisitForkPointBelowFloor(n.ForkPointBelowFloor)
 	}
@@ -1953,6 +2126,9 @@ func (n *NextMergeRangeResponse) validate() error {
 		return fmt.Errorf("type %T is nil", n)
 	}
 	var fields []string
+	if n.Covered != nil {
+		fields = append(fields, "covered")
+	}
 	if n.ForkPointBelowFloor != nil {
 		fields = append(fields, "fork_point_below_floor")
 	}
@@ -2000,8 +2176,9 @@ type ReplayForkResponse struct {
 	// The replay commit applied to the new fork. A retry with the same commit
 	// ID returns the same commit.
 	Commit *Commit `json:"commit" url:"commit"`
-	// The replay commit's conflict report, with one entry for each inode whose change the replay
-	// commit didn't apply. It's empty when the replay commit left nothing out. The replay
+	// The replay commit's conflict report, with one entry for each conflicting change that the
+	// replay commit didn't apply, so an inode whose content and attributes both conflict has two
+	// entries. It's empty when the replay commit left nothing out. The replay
 	// commit's merge record stores the report, so a retry with the same commit ID returns the
 	// same report.
 	Conflicts []*MergeConflict `json:"conflicts" url:"conflicts"`

@@ -10,16 +10,15 @@ import (
 )
 
 var (
-	listDiffRequestFieldNamespaceID    = big.NewInt(1 << 0)
-	listDiffRequestFieldFromSeq        = big.NewInt(1 << 1)
-	listDiffRequestFieldToSeq          = big.NewInt(1 << 2)
-	listDiffRequestFieldPath           = big.NewInt(1 << 3)
-	listDiffRequestFieldAfterSeq       = big.NewInt(1 << 4)
-	listDiffRequestFieldSplitCommits   = big.NewInt(1 << 5)
-	listDiffRequestFieldEventIndex     = big.NewInt(1 << 6)
-	listDiffRequestFieldLimit          = big.NewInt(1 << 7)
-	listDiffRequestFieldConsistency    = big.NewInt(1 << 8)
-	listDiffRequestFieldMaxStalenessMs = big.NewInt(1 << 9)
+	listDiffRequestFieldNamespaceID  = big.NewInt(1 << 0)
+	listDiffRequestFieldFromSeq      = big.NewInt(1 << 1)
+	listDiffRequestFieldToSeq        = big.NewInt(1 << 2)
+	listDiffRequestFieldPath         = big.NewInt(1 << 3)
+	listDiffRequestFieldAfterSeq     = big.NewInt(1 << 4)
+	listDiffRequestFieldSplitCommits = big.NewInt(1 << 5)
+	listDiffRequestFieldEventIndex   = big.NewInt(1 << 6)
+	listDiffRequestFieldLimit        = big.NewInt(1 << 7)
+	listDiffRequestFieldConsistency  = big.NewInt(1 << 8)
 )
 
 type ListDiffRequest struct {
@@ -43,14 +42,10 @@ type ListDiffRequest struct {
 	EventIndex *int `json:"-" url:"event_index,omitempty"`
 	// The maximum number of commits that the page reads.
 	Limit *int `json:"-" url:"limit,omitempty"`
-	// How recently the read confirms the namespace head. `eventual` (the default, unless the
-	// server's `consistency` setting is `strong`) reads at the head that the server confirmed last
-	// while that confirmation is younger than the maximum staleness, and `strong` confirms the
-	// head before the read.
-	Consistency *ReadConsistency `json:"-" url:"consistency,omitempty"`
-	// With `consistency=eventual`, how old the server's last confirmation of the head can be, in
-	// milliseconds. The default is the server's `max_staleness_ms`.
-	MaxStalenessMs *int64 `json:"-" url:"max_staleness_ms,omitempty"`
+	// How recently the read confirms the namespace head. `eventual` (the default) reads at the
+	// head that the server confirmed last while that confirmation is younger than the server's
+	// `max_staleness_ms`, and `strong` confirms the head before the read.
+	Consistency *Consistency `json:"-" url:"consistency,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -121,16 +116,9 @@ func (l *ListDiffRequest) SetLimit(limit *int) {
 
 // SetConsistency sets the Consistency field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListDiffRequest) SetConsistency(consistency *ReadConsistency) {
+func (l *ListDiffRequest) SetConsistency(consistency *Consistency) {
 	l.Consistency = consistency
 	l.require(listDiffRequestFieldConsistency)
-}
-
-// SetMaxStalenessMs sets the MaxStalenessMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (l *ListDiffRequest) SetMaxStalenessMs(maxStalenessMs *int64) {
-	l.MaxStalenessMs = maxStalenessMs
-	l.require(listDiffRequestFieldMaxStalenessMs)
 }
 
 // One inode whose visible state at the end of a diff differs from its state at the start.

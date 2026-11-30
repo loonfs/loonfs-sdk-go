@@ -6,20 +6,24 @@ import (
 	core "github.com/loonfs/loonfs-sdk-go/core"
 	internal "github.com/loonfs/loonfs-sdk-go/internal"
 	diagnostics "github.com/loonfs/loonfs-sdk-go/maintenance/diagnostics"
+	due "github.com/loonfs/loonfs-sdk-go/maintenance/due"
 	grepindex "github.com/loonfs/loonfs-sdk-go/maintenance/grepindex"
 	jobs "github.com/loonfs/loonfs-sdk-go/maintenance/jobs"
 	client "github.com/loonfs/loonfs-sdk-go/maintenance/pools/client"
 	snapshots "github.com/loonfs/loonfs-sdk-go/maintenance/snapshots"
 	store "github.com/loonfs/loonfs-sdk-go/maintenance/store"
+	writersession "github.com/loonfs/loonfs-sdk-go/maintenance/writersession"
 )
 
 type Client struct {
-	Diagnostics *diagnostics.Client
-	GrepIndex   *grepindex.Client
-	Jobs        *jobs.Client
-	Snapshots   *snapshots.Client
-	Store       *store.Client
-	Pools       *client.Client
+	Diagnostics   *diagnostics.Client
+	Due           *due.Client
+	GrepIndex     *grepindex.Client
+	Jobs          *jobs.Client
+	WriterSession *writersession.Client
+	Snapshots     *snapshots.Client
+	Store         *store.Client
+	Pools         *client.Client
 
 	options *core.RequestOptions
 	baseURL string
@@ -28,14 +32,16 @@ type Client struct {
 
 func NewClient(options *core.RequestOptions) *Client {
 	return &Client{
-		Diagnostics: diagnostics.NewClient(options),
-		GrepIndex:   grepindex.NewClient(options),
-		Jobs:        jobs.NewClient(options),
-		Snapshots:   snapshots.NewClient(options),
-		Store:       store.NewClient(options),
-		Pools:       client.NewClient(options),
-		options:     options,
-		baseURL:     options.BaseURL,
+		Diagnostics:   diagnostics.NewClient(options),
+		Due:           due.NewClient(options),
+		GrepIndex:     grepindex.NewClient(options),
+		Jobs:          jobs.NewClient(options),
+		WriterSession: writersession.NewClient(options),
+		Snapshots:     snapshots.NewClient(options),
+		Store:         store.NewClient(options),
+		Pools:         client.NewClient(options),
+		options:       options,
+		baseURL:       options.BaseURL,
 		caller: internal.NewCaller(
 			&internal.CallerParams{
 				Client:         options.HTTPClient,

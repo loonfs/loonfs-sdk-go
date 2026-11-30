@@ -227,7 +227,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"fork_point_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"retention_floor_seq\": 1000000,\n  \"source_head_seq\": 1000000,\n  \"source_namespace_id\": \"demo\",\n  \"outcome\": \"fork_point_below_floor\"\n}",
+        "body": "{\n  \"covered_by_namespace_id\": \"demo\",\n  \"fork_point_seq\": 1000000,\n  \"merge\": {\n    \"source_after_seq\": 1000000,\n    \"source_namespace_id\": \"demo\",\n    \"source_through_seq\": 1000000\n  },\n  \"namespace_id\": \"demo\",\n  \"source_head_seq\": 1000000,\n  \"source_namespace_id\": \"demo\",\n  \"outcome\": \"covered\"\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -1456,12 +1456,48 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"current_manifest_no\": 1000000,\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"live_snapshots\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"retention_floor_seq\": 1000000,\n  \"wal_tail_objects\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"current_manifest_no\": 1000000,\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"live_snapshots\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"retention_floor_seq\": 1000000,\n  \"wal_tail_objects\": 1000000,\n  \"wal_tail_oldest_commit_at_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
       },
       "uuid": "4267a160-fb9f-4fde-8047-1ee329738357",
+      "persistent": true,
+      "priority": 3,
+      "metadata": {
+        "mocklab": {
+          "created": {
+            "at": "2020-01-01T00:00:00.000Z",
+            "via": "SYSTEM"
+          }
+        }
+      }
+    },
+    {
+      "id": "d2e71eca-a54b-4dcb-b986-9bea3ae0a2cf",
+      "name": "Get the namespace's due maintenance - default",
+      "request": {
+        "urlPathTemplate": "/v0/maintenance/namespaces/{namespace_id}/due",
+        "method": "GET",
+        "headers": {
+          "Authorization": {
+            "matches": "Bearer .+"
+          }
+        },
+        "pathParameters": {
+          "namespace_id": {
+            "equalTo": "demo"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": "{\n  \"compaction\": true,\n  \"fold\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  },\n  \"index\": true,\n  \"namespace_id\": \"demo\",\n  \"retention_advance\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  }\n}",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      },
+      "uuid": "d2e71eca-a54b-4dcb-b986-9bea3ae0a2cf",
       "persistent": true,
       "priority": 3,
       "metadata": {
@@ -1600,12 +1636,48 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"deleted\": {\n    \"extension_segments\": 1000000,\n    \"manifests\": 1000000,\n    \"metadata_segments\": 1000000,\n    \"wal_objects\": 1000000\n  },\n  \"deleted_snapshots_by_owner\": {\n    \"fork\": 1000000,\n    \"user\": 1000000\n  },\n  \"listed_bytes\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"next_reclamation_at_ms\": 1000000,\n  \"retained\": {\n    \"fences_and_floor_objects\": 1000000,\n    \"no_provider_timestamp\": 1000000,\n    \"referenced\": 1000000,\n    \"snapshot_not_deletable\": 1000000,\n    \"unrecognized_key\": 1000000,\n    \"within_grace_window\": 1000000\n  },\n  \"retires_at_ms\": 1000000,\n  \"kind\": \"gc\"\n}",
+        "body": "{\n  \"deleted\": {\n    \"extension_segments\": 1000000,\n    \"manifests\": 1000000,\n    \"metadata_segments\": 1000000,\n    \"wal_objects\": 1000000\n  },\n  \"deleted_snapshots_by_owner\": {\n    \"fork\": 1000000,\n    \"user\": 1000000\n  },\n  \"listed_bytes\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"next_reclamation_at_ms\": 1000000,\n  \"retained\": {\n    \"fences\": 1000000,\n    \"no_provider_timestamp\": 1000000,\n    \"referenced\": 1000000,\n    \"snapshot_not_deletable\": 1000000,\n    \"unrecognized_key\": 1000000,\n    \"within_grace_window\": 1000000\n  },\n  \"retires_at_ms\": 1000000,\n  \"kind\": \"gc\"\n}",
         "headers": {
           "Content-Type": "application/json"
         }
       },
       "uuid": "33aeb275-f337-40df-83f4-17a3ae67bbc4",
+      "persistent": true,
+      "priority": 3,
+      "metadata": {
+        "mocklab": {
+          "created": {
+            "at": "2020-01-01T00:00:00.000Z",
+            "via": "SYSTEM"
+          }
+        }
+      }
+    },
+    {
+      "id": "73206895-8130-4df3-b100-c804fe46077d",
+      "name": "Release the namespace's writer session - default",
+      "request": {
+        "urlPathTemplate": "/v0/maintenance/namespaces/{namespace_id}/release",
+        "method": "POST",
+        "headers": {
+          "Authorization": {
+            "matches": "Bearer .+"
+          }
+        },
+        "pathParameters": {
+          "namespace_id": {
+            "equalTo": "demo"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": "{\n  \"namespace_id\": \"demo\",\n  \"outcome\": \"not_writer\"\n}",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      },
+      "uuid": "73206895-8130-4df3-b100-c804fe46077d",
       "persistent": true,
       "priority": 3,
       "metadata": {
@@ -1742,7 +1814,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"deleted\": {\n    \"content_objects\": 1000000,\n    \"temporary_objects\": 1000000,\n    \"upload_sessions\": 1000000\n  },\n  \"listed_bytes\": 1000000,\n  \"next_reclamation_at_ms\": 1000000,\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retained\": {\n    \"no_provider_timestamp\": 1000000,\n    \"referenced\": 1000000,\n    \"unrecognized_key\": 1000000,\n    \"upload_session_undecided\": 1000000,\n    \"upload_session_window\": 1000000,\n    \"within_grace_window\": 1000000\n  },\n  \"skipped\": [\n    \"content_deletion_pool_budget\"\n  ],\n  \"kind\": \"gc\"\n}",
+        "body": "{\n  \"deleted\": {\n    \"content_objects\": 1000000,\n    \"upload_sessions\": 1000000\n  },\n  \"listed_bytes\": 1000000,\n  \"next_reclamation_at_ms\": 1000000,\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retained\": {\n    \"no_provider_timestamp\": 1000000,\n    \"referenced\": 1000000,\n    \"unrecognized_key\": 1000000,\n    \"upload_session_undecided\": 1000000,\n    \"upload_session_window\": 1000000,\n    \"within_grace_window\": 1000000\n  },\n  \"skipped\": [\n    \"content_deletion_pool_budget\"\n  ],\n  \"kind\": \"gc\"\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -1761,6 +1833,6 @@
     }
   ],
   "meta": {
-    "total": 46
+    "total": 48
   }
 }

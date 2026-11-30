@@ -31,7 +31,7 @@ func (b *BadRequestError) Unwrap() error {
 	return b.APIError
 }
 
-// Another publication changed the namespace manifest first. Retry the request.
+// Namespace already exists
 type ConflictError struct {
 	*core.APIError
 	Body *ErrorResponse
