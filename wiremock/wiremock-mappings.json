@@ -46,7 +46,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"namespaces\": [\n    {\n      \"created_at_ms\": 1000000,\n      \"created_by\": \"usr_8f3c\",\n      \"fork_basis\": {\n        \"fork_point_seq\": 1000000,\n        \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n        \"rebased_from\": {\n          \"resume_after_seq\": 1000000,\n          \"source_namespace_id\": \"demo\"\n        },\n        \"source_namespace_id\": \"demo\"\n      },\n      \"head_seq\": 1000000,\n      \"namespace_id\": \"demo\",\n      \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n      \"retention_floor_seq\": 1000000,\n      \"retention_window_ms\": 1000000\n    }\n  ],\n  \"next_cursor\": \"next_cursor\"\n}",
+        "body": "{\n  \"namespaces\": [\n    {\n      \"created_at_ms\": 1000000,\n      \"created_by\": \"usr_8f3c\",\n      \"fork_basis\": {\n        \"fork_point_seq\": 1000000,\n        \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n        \"parent_namespace_id\": \"demo\",\n        \"rebased_from\": {\n          \"resume_after_seq\": 1000000,\n          \"source_namespace_id\": \"demo\"\n        }\n      },\n      \"head_seq\": 1000000,\n      \"namespace_id\": \"demo\",\n      \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n      \"retention_floor_seq\": 1000000,\n      \"retention_window_ms\": 1000000\n    }\n  ],\n  \"next_cursor\": \"next_cursor\"\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -78,7 +78,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"parent_namespace_id\": \"demo\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    }\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -114,7 +114,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"parent_namespace_id\": \"demo\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    }\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -186,53 +186,12 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"parent_namespace_id\": \"demo\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    }\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
       },
       "uuid": "9f1e0b87-2f2e-408e-8d4d-952f6278d629",
-      "persistent": true,
-      "priority": 3,
-      "metadata": {
-        "mocklab": {
-          "created": {
-            "at": "2020-01-01T00:00:00.000Z",
-            "via": "SYSTEM"
-          }
-        }
-      }
-    },
-    {
-      "id": "acc35d49-57a8-46f6-a4d3-fb6ecbbc187a",
-      "name": "Get a fork's next merge range - default",
-      "request": {
-        "urlPathTemplate": "/v0/namespaces/{namespace_id}/merges",
-        "method": "GET",
-        "headers": {
-          "Authorization": {
-            "matches": "Bearer .+"
-          }
-        },
-        "pathParameters": {
-          "namespace_id": {
-            "equalTo": "demo"
-          }
-        },
-        "queryParameters": {
-          "source_namespace_id": {
-            "equalTo": "demo"
-          }
-        }
-      },
-      "response": {
-        "status": 200,
-        "body": "{\n  \"covered_by_namespace_id\": \"demo\",\n  \"fork_point_seq\": 1000000,\n  \"merge\": {\n    \"source_after_seq\": 1000000,\n    \"source_namespace_id\": \"demo\",\n    \"source_through_seq\": 1000000\n  },\n  \"namespace_id\": \"demo\",\n  \"source_head_seq\": 1000000,\n  \"source_namespace_id\": \"demo\",\n  \"outcome\": \"covered\"\n}",
-        "headers": {
-          "Content-Type": "application/json"
-        }
-      },
-      "uuid": "acc35d49-57a8-46f6-a4d3-fb6ecbbc187a",
       "persistent": true,
       "priority": 3,
       "metadata": {
@@ -281,6 +240,47 @@
       }
     },
     {
+      "id": "062626ca-02a0-4d81-b936-c8552c653821",
+      "name": "Get a fork's next merge range - default",
+      "request": {
+        "urlPathTemplate": "/v0/namespaces/{namespace_id}/merges/next",
+        "method": "GET",
+        "headers": {
+          "Authorization": {
+            "matches": "Bearer .+"
+          }
+        },
+        "pathParameters": {
+          "namespace_id": {
+            "equalTo": "demo"
+          }
+        },
+        "queryParameters": {
+          "source_namespace_id": {
+            "equalTo": "demo"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": "{\n  \"covered_by_namespace_id\": \"demo\",\n  \"fork_point_seq\": 1000000,\n  \"merge\": {\n    \"source_after_seq\": 1000000,\n    \"source_namespace_id\": \"demo\",\n    \"source_through_seq\": 1000000\n  },\n  \"namespace_id\": \"demo\",\n  \"source_head_seq\": 1000000,\n  \"source_namespace_id\": \"demo\",\n  \"outcome\": \"covered\"\n}",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      },
+      "uuid": "062626ca-02a0-4d81-b936-c8552c653821",
+      "persistent": true,
+      "priority": 3,
+      "metadata": {
+        "mocklab": {
+          "created": {
+            "at": "2020-01-01T00:00:00.000Z",
+            "via": "SYSTEM"
+          }
+        }
+      }
+    },
+    {
       "id": "96adf357-142c-4e33-b2b5-d12bd381edaa",
       "name": "Fork a namespace for a rebase - default",
       "request": {
@@ -299,7 +299,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"parent_namespace_id\": \"demo\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    }\n  },\n  \"head_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n  \"retention_floor_seq\": 1000000,\n  \"retention_window_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -335,7 +335,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"commit\": {\n    \"commit_id\": \"cmt_7kn71d9dq885x91hejz3gvf9p0\",\n    \"committed_at_ms\": 1000000,\n    \"committed_by\": \"usr_8f3c\",\n    \"committed_seq\": 1000000,\n    \"events\": [\n      {\n        \"access_revision_no\": 1000000,\n        \"boundary\": true,\n        \"grants\": {\n          \"key\": [\n            \"read\"\n          ]\n        },\n        \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n        \"kind\": \"access_changed\"\n      }\n    ],\n    \"merge\": {\n      \"source_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\",\n      \"source_through_seq\": 1000000\n    },\n    \"message\": \"message\",\n    \"namespace_id\": \"demo\"\n  },\n  \"conflicts\": [\n    {\n      \"base\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      },\n      \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n      \"kind\": \"content\",\n      \"ours\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      },\n      \"theirs\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      }\n    }\n  ],\n  \"namespace\": {\n    \"created_at_ms\": 1000000,\n    \"created_by\": \"usr_8f3c\",\n    \"fork_basis\": {\n      \"fork_point_seq\": 1000000,\n      \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n      \"rebased_from\": {\n        \"resume_after_seq\": 1000000,\n        \"source_namespace_id\": \"demo\"\n      },\n      \"source_namespace_id\": \"demo\"\n    },\n    \"head_seq\": 1000000,\n    \"namespace_id\": \"demo\",\n    \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n    \"retention_floor_seq\": 1000000,\n    \"retention_window_ms\": 1000000\n  }\n}",
+        "body": "{\n  \"commit\": {\n    \"commit_id\": \"cmt_7kn71d9dq885x91hejz3gvf9p0\",\n    \"committed_at_ms\": 1000000,\n    \"committed_by\": \"usr_8f3c\",\n    \"committed_seq\": 1000000,\n    \"events\": [\n      {\n        \"access_revision_no\": 1000000,\n        \"boundary\": true,\n        \"grants\": {\n          \"key\": [\n            \"read\"\n          ]\n        },\n        \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n        \"kind\": \"access_changed\"\n      }\n    ],\n    \"merge\": {\n      \"source_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\",\n      \"source_through_seq\": 1000000\n    },\n    \"message\": \"message\",\n    \"namespace_id\": \"demo\"\n  },\n  \"conflicts\": [\n    {\n      \"base\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      },\n      \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n      \"source\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      },\n      \"target\": {\n        \"content_ref\": {\n          \"checksum\": {\n            \"algorithm\": \"crc64nvme\",\n            \"value\": \"value\"\n          },\n          \"content_id\": \"con_4z59p0wjvx9a8b2frdhhf6mat1\",\n          \"kind\": \"blob_v1\",\n          \"size_bytes\": 1000000\n        },\n        \"path\": \"/docs/report.txt\"\n      },\n      \"kind\": \"access\"\n    }\n  ],\n  \"namespace\": {\n    \"created_at_ms\": 1000000,\n    \"created_by\": \"usr_8f3c\",\n    \"fork_basis\": {\n      \"fork_point_seq\": 1000000,\n      \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n      \"parent_namespace_id\": \"demo\",\n      \"rebased_from\": {\n        \"resume_after_seq\": 1000000,\n        \"source_namespace_id\": \"demo\"\n      }\n    },\n    \"head_seq\": 1000000,\n    \"namespace_id\": \"demo\",\n    \"pool_id\": \"pool_3s0drmj8em84yb4mnetqkz2j0x\",\n    \"retention_floor_seq\": 1000000,\n    \"retention_window_ms\": 1000000\n  }\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -456,7 +456,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"after_seq\": 1000000,\n  \"entries\": [\n    {\n      \"access_revision_no\": 1000000,\n      \"attributes_revision_no\": 1000000,\n      \"binding_version\": \"binding_version\",\n      \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n      \"inode_kind\": \"file\",\n      \"kind\": \"created\",\n      \"path\": \"/docs/report.txt\",\n      \"previous_path\": \"/docs/report.txt\",\n      \"revision_no\": 1000000\n    }\n  ],\n  \"from_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"next_after_seq\": 1000000,\n  \"next_event_index\": 1,\n  \"retention_floor_seq\": 1000000,\n  \"to_seq\": 1000000\n}",
+        "body": "{\n  \"after_seq\": 1000000,\n  \"entries\": [\n    {\n      \"access_revision_no\": 1000000,\n      \"attributes_revision_no\": 1000000,\n      \"binding_version\": \"binding_version\",\n      \"inode_id\": \"ino_000000r0000013kje0d47gc8kw\",\n      \"inode_kind\": \"file\",\n      \"path\": \"/docs/report.txt\",\n      \"revision_no\": 1000000,\n      \"kind\": \"changed\"\n    }\n  ],\n  \"from_seq\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"next_after_seq\": 1000000,\n  \"next_event_index\": 1,\n  \"retention_floor_seq\": 1000000,\n  \"to_seq\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -1456,7 +1456,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"current_manifest_no\": 1000000,\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    },\n    \"source_namespace_id\": \"demo\"\n  },\n  \"head_seq\": 1000000,\n  \"live_snapshots\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"retention_floor_seq\": 1000000,\n  \"wal_tail_objects\": 1000000,\n  \"wal_tail_oldest_commit_at_ms\": 1000000\n}",
+        "body": "{\n  \"created_at_ms\": 1000000,\n  \"created_by\": \"usr_8f3c\",\n  \"current_manifest_no\": 1000000,\n  \"fork_basis\": {\n    \"fork_point_seq\": 1000000,\n    \"fork_point_snapshot_id\": \"snp_0000000000000tfy68ekkbj6bx\",\n    \"parent_namespace_id\": \"demo\",\n    \"rebased_from\": {\n      \"resume_after_seq\": 1000000,\n      \"source_namespace_id\": \"demo\"\n    }\n  },\n  \"head_seq\": 1000000,\n  \"live_snapshots\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"retention_floor_seq\": 1000000,\n  \"wal_tail_objects\": 1000000,\n  \"wal_tail_oldest_commit_at_ms\": 1000000\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -1492,7 +1492,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\n  \"compaction\": true,\n  \"fold\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  },\n  \"index\": true,\n  \"namespace_id\": \"demo\",\n  \"retention_advance\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  }\n}",
+        "body": "{\n  \"compaction_due\": true,\n  \"fold\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  },\n  \"grep_index_due\": true,\n  \"namespace_id\": \"demo\",\n  \"retention_advance\": {\n    \"due_at_ms\": 1000000,\n    \"due\": \"at\"\n  }\n}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -1654,42 +1654,6 @@
       }
     },
     {
-      "id": "73206895-8130-4df3-b100-c804fe46077d",
-      "name": "Release the namespace's writer session - default",
-      "request": {
-        "urlPathTemplate": "/v0/maintenance/namespaces/{namespace_id}/release",
-        "method": "POST",
-        "headers": {
-          "Authorization": {
-            "matches": "Bearer .+"
-          }
-        },
-        "pathParameters": {
-          "namespace_id": {
-            "equalTo": "demo"
-          }
-        }
-      },
-      "response": {
-        "status": 200,
-        "body": "{\n  \"namespace_id\": \"demo\",\n  \"outcome\": \"not_writer\"\n}",
-        "headers": {
-          "Content-Type": "application/json"
-        }
-      },
-      "uuid": "73206895-8130-4df3-b100-c804fe46077d",
-      "persistent": true,
-      "priority": 3,
-      "metadata": {
-        "mocklab": {
-          "created": {
-            "at": "2020-01-01T00:00:00.000Z",
-            "via": "SYSTEM"
-          }
-        }
-      }
-    },
-    {
       "id": "e37113b1-6c42-42ae-bda0-38501e4b92a3",
       "name": "List snapshot records - default",
       "request": {
@@ -1753,6 +1717,42 @@
         }
       },
       "uuid": "57bad911-5cb8-41b4-b5d1-f2fe76380101",
+      "persistent": true,
+      "priority": 3,
+      "metadata": {
+        "mocklab": {
+          "created": {
+            "at": "2020-01-01T00:00:00.000Z",
+            "via": "SYSTEM"
+          }
+        }
+      }
+    },
+    {
+      "id": "9096f9aa-2ebd-40d0-a0db-2ce2f0ab28d7",
+      "name": "Close the namespace's writer session - default",
+      "request": {
+        "urlPathTemplate": "/v0/maintenance/namespaces/{namespace_id}/writer_session/close",
+        "method": "POST",
+        "headers": {
+          "Authorization": {
+            "matches": "Bearer .+"
+          }
+        },
+        "pathParameters": {
+          "namespace_id": {
+            "equalTo": "demo"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": "{\n  \"drained_commits\": 1000000,\n  \"namespace_id\": \"demo\",\n  \"tail_folded\": true,\n  \"outcome\": \"closed\"\n}",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      },
+      "uuid": "9096f9aa-2ebd-40d0-a0db-2ce2f0ab28d7",
       "persistent": true,
       "priority": 3,
       "metadata": {

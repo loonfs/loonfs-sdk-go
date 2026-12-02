@@ -10,15 +10,15 @@ import (
 )
 
 var (
-	commitRequestFieldNamespaceID   = big.NewInt(1 << 0)
-	commitRequestFieldCommitID      = big.NewInt(1 << 1)
-	commitRequestFieldContentTokens = big.NewInt(1 << 2)
-	commitRequestFieldMessage       = big.NewInt(1 << 3)
-	commitRequestFieldOperations    = big.NewInt(1 << 4)
-	commitRequestFieldPreconditions = big.NewInt(1 << 5)
+	createCommitRequestFieldNamespaceID   = big.NewInt(1 << 0)
+	createCommitRequestFieldCommitID      = big.NewInt(1 << 1)
+	createCommitRequestFieldContentTokens = big.NewInt(1 << 2)
+	createCommitRequestFieldMessage       = big.NewInt(1 << 3)
+	createCommitRequestFieldOperations    = big.NewInt(1 << 4)
+	createCommitRequestFieldPreconditions = big.NewInt(1 << 5)
 )
 
-type CommitRequest struct {
+type CreateCommitRequest struct {
 	// The namespace ID.
 	NamespaceID NamespaceID `json:"-" url:"-"`
 	// The caller's idempotency key for the whole request.
@@ -36,7 +36,7 @@ type CommitRequest struct {
 	explicitFields *big.Int `json:"-" url:"-"`
 }
 
-func (c *CommitRequest) require(field *big.Int) {
+func (c *CreateCommitRequest) require(field *big.Int) {
 	if c.explicitFields == nil {
 		c.explicitFields = big.NewInt(0)
 	}
@@ -45,58 +45,58 @@ func (c *CommitRequest) require(field *big.Int) {
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetNamespaceID(namespaceID NamespaceID) {
+func (c *CreateCommitRequest) SetNamespaceID(namespaceID NamespaceID) {
 	c.NamespaceID = namespaceID
-	c.require(commitRequestFieldNamespaceID)
+	c.require(createCommitRequestFieldNamespaceID)
 }
 
 // SetCommitID sets the CommitID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetCommitID(commitID CommitID) {
+func (c *CreateCommitRequest) SetCommitID(commitID CommitID) {
 	c.CommitID = commitID
-	c.require(commitRequestFieldCommitID)
+	c.require(createCommitRequestFieldCommitID)
 }
 
 // SetContentTokens sets the ContentTokens field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetContentTokens(contentTokens []*ContentToken) {
+func (c *CreateCommitRequest) SetContentTokens(contentTokens []*ContentToken) {
 	c.ContentTokens = contentTokens
-	c.require(commitRequestFieldContentTokens)
+	c.require(createCommitRequestFieldContentTokens)
 }
 
 // SetMessage sets the Message field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetMessage(message *string) {
+func (c *CreateCommitRequest) SetMessage(message *string) {
 	c.Message = message
-	c.require(commitRequestFieldMessage)
+	c.require(createCommitRequestFieldMessage)
 }
 
 // SetOperations sets the Operations field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetOperations(operations []*FilesystemOperation) {
+func (c *CreateCommitRequest) SetOperations(operations []*FilesystemOperation) {
 	c.Operations = operations
-	c.require(commitRequestFieldOperations)
+	c.require(createCommitRequestFieldOperations)
 }
 
 // SetPreconditions sets the Preconditions field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (c *CommitRequest) SetPreconditions(preconditions []*CommitPrecondition) {
+func (c *CreateCommitRequest) SetPreconditions(preconditions []*CommitPrecondition) {
 	c.Preconditions = preconditions
-	c.require(commitRequestFieldPreconditions)
+	c.require(createCommitRequestFieldPreconditions)
 }
 
-func (c *CommitRequest) UnmarshalJSON(data []byte) error {
-	type unmarshaler CommitRequest
+func (c *CreateCommitRequest) UnmarshalJSON(data []byte) error {
+	type unmarshaler CreateCommitRequest
 	var body unmarshaler
 	if err := json.Unmarshal(data, &body); err != nil {
 		return err
 	}
-	*c = CommitRequest(body)
+	*c = CreateCommitRequest(body)
 	return nil
 }
 
-func (c *CommitRequest) MarshalJSON() ([]byte, error) {
-	type embed CommitRequest
+func (c *CreateCommitRequest) MarshalJSON() ([]byte, error) {
+	type embed CreateCommitRequest
 	var marshaler = struct {
 		embed
 	}{

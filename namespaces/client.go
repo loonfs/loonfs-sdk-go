@@ -210,35 +210,7 @@ func (c *Client) Fork(
 	return response.Body, nil
 }
 
-// Returns where the fork's next merge into the namespace starts, without planning the merge: the fork's newest merge into the namespace, the fork sequence that the next merge starts after, the fork point, and the fork's head. When the namespace is a rebase's new fork for the fork, the range continues the new fork's replay commits. When a retention floor would refuse the merge with `below_retention_floor`, the response's `outcome` says which floor instead of failing.
-//
-// Example:
-//
-//	request := &loonfs.GetNextMergeRangeRequest{
-//	    NamespaceID: "demo",
-//	    SourceNamespaceID: "demo",
-//	}
-//	client.Namespaces.NextMergeRange(
-//	    context.TODO(),
-//	    request,
-//	)
-func (c *Client) NextMergeRange(
-	ctx context.Context,
-	request *loonfs.GetNextMergeRangeRequest,
-	opts ...option.RequestOption,
-) (*loonfs.NextMergeRangeResponse, error) {
-	response, err := c.WithRawResponse.NextMergeRange(
-		ctx,
-		request,
-		opts...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return response.Body, nil
-}
-
-// Merges a fork's commits into the namespace as one commit. The merge applies the fork's net change since its previous merge, or since the fork point, through `through_seq` or the fork's head. A change that conflicts with the namespace returns `merge_conflict`, and nothing is committed. The commit ID makes retries idempotent. The merge's WAL object counts toward the namespace's fold triggers like any commit.
+// Merges a fork's commits into the namespace as one commit. The merge applies the fork's net change since its previous merge, or since the fork point, through `source_through_seq` or the fork's head. A change that conflicts with the namespace returns `merge_conflict`, and nothing is committed. The commit ID makes retries idempotent. The merge's WAL object counts toward the namespace's fold triggers like any commit.
 //
 // Example:
 //
@@ -257,6 +229,34 @@ func (c *Client) Merge(
 	opts ...option.RequestOption,
 ) (*loonfs.Commit, error) {
 	response, err := c.WithRawResponse.Merge(
+		ctx,
+		request,
+		opts...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+// Returns where the fork's next merge into the namespace starts, without planning the merge: the fork's newest merge into the namespace, the fork sequence that the next merge starts after, the fork point, and the fork's head. When the namespace is a rebase's new fork for the fork, the range continues the new fork's replay commits. When a retention floor would refuse the merge with `below_retention_floor`, the response's `outcome` says which floor instead of failing.
+//
+// Example:
+//
+//	request := &loonfs.GetNextMergeRangeRequest{
+//	    NamespaceID: "demo",
+//	    SourceNamespaceID: "demo",
+//	}
+//	client.Namespaces.NextMergeRange(
+//	    context.TODO(),
+//	    request,
+//	)
+func (c *Client) NextMergeRange(
+	ctx context.Context,
+	request *loonfs.GetNextMergeRangeRequest,
+	opts ...option.RequestOption,
+) (*loonfs.NextMergeRange, error) {
+	response, err := c.WithRawResponse.NextMergeRange(
 		ctx,
 		request,
 		opts...,

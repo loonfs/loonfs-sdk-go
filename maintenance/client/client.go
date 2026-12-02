@@ -20,8 +20,8 @@ type Client struct {
 	Due           *due.Client
 	GrepIndex     *grepindex.Client
 	Jobs          *jobs.Client
-	WriterSession *writersession.Client
 	Snapshots     *snapshots.Client
+	WriterSession *writersession.Client
 	Store         *store.Client
 	Pools         *client.Client
 
@@ -36,8 +36,8 @@ func NewClient(options *core.RequestOptions) *Client {
 		Due:           due.NewClient(options),
 		GrepIndex:     grepindex.NewClient(options),
 		Jobs:          jobs.NewClient(options),
-		WriterSession: writersession.NewClient(options),
 		Snapshots:     snapshots.NewClient(options),
+		WriterSession: writersession.NewClient(options),
 		Store:         store.NewClient(options),
 		Pools:         client.NewClient(options),
 		options:       options,

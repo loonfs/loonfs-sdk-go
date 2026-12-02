@@ -1,6 +1,6 @@
 # Unreleased
 
-Regenerated from LoonFS 0f37b8cd3. The API version stays 0.6.0.
+Regenerated from LoonFS f56810cc9. The API version stays 0.6.0.
 
 Breaking changes:
 
@@ -20,6 +20,44 @@ Breaking changes:
 - `RetainedCandidates.Fences` replaces
   `RetainedCandidates.FencesAndFloorObjects`, which is removed, and
   `PoolDeletedObjectCounts.TemporaryObjects` is removed.
+- The commit request type is `CreateCommitRequest`. It replaces
+  `CommitRequest`, which is removed. `Commits.Create` takes the new type. The
+  JSON is unchanged.
+- `MergeForkRequest` and `ReplayForkRequest` rename `ThroughSeq` to
+  `SourceThroughSeq` (`source_through_seq` on the wire). `Namespaces.Merge`
+  and `Namespaces.Replay` take the new name.
+- `Namespaces.NextMergeRange` (`get_next_merge_range`) calls
+  `GET /v0/namespaces/{namespace_id}/merges/next`, and it returns a
+  `NextMergeRange`. That type replaces `NextMergeRangeResponse`, which is
+  removed. The `range_start_below_floor` outcome reports the fork's floor as
+  `SourceRetentionFloorSeq` in place of `RetentionFloorSeq`.
+- `NamespaceForkBasis.ParentNamespaceID` replaces
+  `NamespaceForkBasis.SourceNamespaceID`, which is removed. It's the namespace
+  that the fork was taken from.
+- A merge conflict's sides are `Source` and `Target`. They replace `Ours` and
+  `Theirs`, which are removed. `Source` is the fork's version, and `Target` is
+  the version in the namespace that the merge commits into. `MergeConflict` is
+  a union tagged `kind` with one variant for each kind, from
+  `MergeConflictContent` to `MergeConflictDependency`. Seven kinds have
+  `Base`, `Source`, and `Target`, and the `dependency` kind has `Base`,
+  `Source`, and the required `Dependency`. The `MergeConflictKind` type is
+  removed.
+- `DiffEntry` is a union tagged `kind`, with the variants `DiffEntryCreated`,
+  `DiffEntryRestored`, `DiffEntryDeleted`, `DiffEntryMoved`, and
+  `DiffEntryChanged`. Each kind has its own fields: `deleted` has
+  `PreviousPath`, `moved` has `Path` and `PreviousPath`, and the others have
+  `Path`. The JSON of an entry has the same members as before. The
+  `DiffEntryKind` type is removed.
+- The `metadata` job's `Outcome` is a `MetadataMaintenanceOutcome` union
+  tagged `kind`: `caught_up`, `due`, or `due_at` with `DueAtMs`, the time at
+  which the fold of the WAL tail becomes due when a fold is the only work
+  left. It replaces the string values `caught_up` and `due`.
+- A `retention` job takes its target as `Target`, a `RetentionTarget` union
+  tagged `kind`: `head`, `seq` with `ToSeq`, `cutoff` with `CutoffAtMs`, or
+  `window`, which advances the floor under the namespace's own retention
+  window. It replaces `ToSeq` and `CutoffAtMs` on the request, which are
+  removed. A request without a target advances the floor to the folded
+  manifest head.
 
 Other changes:
 
@@ -34,8 +72,8 @@ Other changes:
   `SnapshotID`. The listing then reads the snapshot's state and starts at the
   revision that the snapshot captured. A request can't combine it with
   `Consistency`.
-- The `NextMergeRangeResponse` outcomes include the required
-  `NamespaceID` and `SourceNamespaceID`.
+- The `NextMergeRange` outcomes include the required `NamespaceID` and
+  `SourceNamespaceID`.
 - `ReplayForkResponse.Commit` is required and contains the replay commit. A
   retry with the same commit ID returns the same commit.
 - Path parameters use the ID types `NamespaceID`, `InodeID`, `SnapshotID`,
@@ -46,7 +84,7 @@ Other changes:
 - A request that repeats `Loonfs-Actor`, `Loonfs-Principals`, or
   `Loonfs-Context` returns 400 `invalid_request`.
 - More routes declare their 403, 409, 410, and 501 responses.
-- `NextMergeRangeResponse` has the new outcome `covered`
+- `NextMergeRange` has the new outcome `covered`
   (`NextMergeRangeOutcomeCovered`), for a fork whose work a rebase's new fork
   already merged into the namespace. A merge or a rebase of that fork returns
   `invalid_request`.
@@ -60,23 +98,23 @@ Other changes:
   writer has due: a fold of the WAL tail, a metadata compaction unit, an
   advance of the retention floor, and, on a server whose configuration
   includes the grep index, index work. A fold or a retention advance that
-  isn't due yet reports when it becomes due.
-- `Maintenance.WriterSession.Release` (`release_writer_session`,
-  `POST /v0/maintenance/namespaces/{namespace_id}/release`) closes the
-  server's writer session of the namespace, for a planned move of the
-  namespace to another server. It returns a `ReleaseWriterSessionResponse`
-  whose `Outcome` is `released` or `not_writer`.
+  isn't due yet reports when it becomes due. The report's two booleans are
+  `CompactionDue` and `GrepIndexDue`.
+- `Maintenance.WriterSession.Close` (`close_writer_session`,
+  `POST /v0/maintenance/namespaces/{namespace_id}/writer_session/close`)
+  closes the server's writer session of the namespace, for a planned move of
+  the namespace to another server. It returns a `CloseWriterSessionResponse`
+  whose `Outcome` is `closed` or `not_open`.
 - `Maintenance.Jobs.Create` accepts an `install` job
   (`RunMaintenanceJobRequestInstall`), which installs a build result
   (`InstallBuild`) that another process built. The response
   (`RunMaintenanceJobResponseInstall`) reports whether the job installed the
   result or refused it, with the reason as an `InstallRefusal`.
-- A `retention` job accepts `Window`, which advances the floor under the
-  namespace's own retention window. A request can't combine it with `ToSeq` or
-  `CutoffAtMs`.
-- The `metadata` and `retention` job responses include the optional
-  `NextDueAtMs`, and `NamespaceDiagnostics` includes the optional
-  `WalTailOldestCommitAtMs`.
+- The `retention` job response includes the optional `NextDueAtMs`, and
+  `NamespaceDiagnostics` includes the optional `WalTailOldestCommitAtMs`.
+- `ErrorDetails` includes the optional `SourceRetentionFloorSeq`, the fork's
+  own retention floor, which a `below_retention_floor` error reports when a
+  merge's range starts below it.
 - `ErrorCause` includes `lost_race`.
 
 # SDK 0.6.0

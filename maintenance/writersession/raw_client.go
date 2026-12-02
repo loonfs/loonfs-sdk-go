@@ -33,11 +33,11 @@ func NewRawClient(options *core.RequestOptions) *RawClient {
 	}
 }
 
-func (r *RawClient) Release(
+func (r *RawClient) Close(
 	ctx context.Context,
-	request *maintenance.ReleaseWriterSessionRequest,
+	request *maintenance.CloseWriterSessionRequest,
 	opts ...option.RequestOption,
-) (*core.Response[*loonfs.ReleaseWriterSessionResponse], error) {
+) (*core.Response[*loonfs.CloseWriterSessionResponse], error) {
 	options := core.NewRequestOptions(opts...)
 	baseURL := internal.ResolveBaseURL(
 		options.BaseURL,
@@ -45,14 +45,14 @@ func (r *RawClient) Release(
 		"",
 	)
 	endpointURL := internal.EncodeURL(
-		baseURL+"/v0/maintenance/namespaces/%v/release",
+		baseURL+"/v0/maintenance/namespaces/%v/writer_session/close",
 		request.NamespaceID,
 	)
 	headers := internal.MergeHeaders(
 		r.options.ToHeader(),
 		options.ToHeader(),
 	)
-	var response *loonfs.ReleaseWriterSessionResponse
+	var response *loonfs.CloseWriterSessionResponse
 	raw, err := r.caller.Call(
 		ctx,
 		&internal.CallParams{
@@ -71,7 +71,7 @@ func (r *RawClient) Release(
 	if err != nil {
 		return nil, err
 	}
-	return &core.Response[*loonfs.ReleaseWriterSessionResponse]{
+	return &core.Response[*loonfs.CloseWriterSessionResponse]{
 		StatusCode: raw.StatusCode,
 		Header:     raw.Header,
 		Body:       response,
