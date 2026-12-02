@@ -9,7 +9,7 @@
     "packageName": "loonfs",
     "maxRetries": 2
   },
-  "originGitCommit": "0f37b8cd3d1258d895a7bbff2c9eed7044c3ad42",
+  "originGitCommit": "f56810cc996cf8655a4028ed0fec2997e5633d97",
   "originGitCommitIsDirty": false,
   "invokedBy": "manual"
 }

@@ -100,13 +100,15 @@ var (
 )
 
 type BlockHandle struct {
-	// CRC32C over the exact `stored_bytes` bytes at `offset`.
+	// The CRC32C of the `stored_bytes` bytes at `offset`.
 	Crc32C int `json:"crc32c" url:"crc32c"`
-	// Expected byte length after optional section decompression.
+	// The section's length in bytes after decompression. For a section
+	// that isn't compressed, it equals `stored_bytes`.
 	DecodedBytes int `json:"decoded_bytes" url:"decoded_bytes"`
-	// Zero-based byte offset of the section within its immutable segment object.
+	// The byte offset of the section in its segment object, from zero.
 	Offset int64 `json:"offset" url:"offset"`
-	// Number of bytes to range-read and checksum before decoding.
+	// The number of bytes that the section has in the object. A reader
+	// reads and checksums this many bytes before it decodes them.
 	StoredBytes int `json:"stored_bytes" url:"stored_bytes"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
@@ -352,6 +354,348 @@ func NewChecksumAlgorithmFromString(s string) (ChecksumAlgorithm, error) {
 
 func (c ChecksumAlgorithm) Ptr() *ChecksumAlgorithm {
 	return &c
+}
+
+// The server had an open writer session for the namespace and closed it.
+var (
+	closeWriterSessionOutcomeClosedFieldDrainedCommits = big.NewInt(1 << 0)
+	closeWriterSessionOutcomeClosedFieldNamespaceID    = big.NewInt(1 << 1)
+	closeWriterSessionOutcomeClosedFieldTailFolded     = big.NewInt(1 << 2)
+)
+
+type CloseWriterSessionOutcomeClosed struct {
+	// The number of commits that the session had admitted and that the close waited for.
+	DrainedCommits int64 `json:"drained_commits" url:"drained_commits"`
+	// The namespace whose writer session the request closed.
+	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
+	// Whether the close left the namespace's WAL tail folded, so the next writer replays
+	// no commit of this server. `false` when the close's fold failed, and when the
+	// session had no position or a put with an unknown outcome had ended it, so the
+	// close didn't fold. A session has no position when it dropped its position after
+	// a failed load. The move is safe
+	// either way, because the next writer's claim fences this server, and that writer
+	// replays the tail that the close left.
+	TailFolded bool `json:"tail_folded" url:"tail_folded"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CloseWriterSessionOutcomeClosed) GetDrainedCommits() int64 {
+	if c == nil {
+		return 0
+	}
+	return c.DrainedCommits
+}
+
+func (c *CloseWriterSessionOutcomeClosed) GetNamespaceID() NamespaceID {
+	if c == nil {
+		return ""
+	}
+	return c.NamespaceID
+}
+
+func (c *CloseWriterSessionOutcomeClosed) GetTailFolded() bool {
+	if c == nil {
+		return false
+	}
+	return c.TailFolded
+}
+
+func (c *CloseWriterSessionOutcomeClosed) GetExtraProperties() map[string]interface{} {
+	if c == nil {
+		return nil
+	}
+	return c.extraProperties
+}
+
+func (c *CloseWriterSessionOutcomeClosed) require(field *big.Int) {
+	if c.explicitFields == nil {
+		c.explicitFields = big.NewInt(0)
+	}
+	c.explicitFields.Or(c.explicitFields, field)
+}
+
+// SetDrainedCommits sets the DrainedCommits field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (c *CloseWriterSessionOutcomeClosed) SetDrainedCommits(drainedCommits int64) {
+	c.DrainedCommits = drainedCommits
+	c.require(closeWriterSessionOutcomeClosedFieldDrainedCommits)
+}
+
+// SetNamespaceID sets the NamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (c *CloseWriterSessionOutcomeClosed) SetNamespaceID(namespaceID NamespaceID) {
+	c.NamespaceID = namespaceID
+	c.require(closeWriterSessionOutcomeClosedFieldNamespaceID)
+}
+
+// SetTailFolded sets the TailFolded field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (c *CloseWriterSessionOutcomeClosed) SetTailFolded(tailFolded bool) {
+	c.TailFolded = tailFolded
+	c.require(closeWriterSessionOutcomeClosedFieldTailFolded)
+}
+
+func (c *CloseWriterSessionOutcomeClosed) UnmarshalJSON(data []byte) error {
+	type unmarshaler CloseWriterSessionOutcomeClosed
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CloseWriterSessionOutcomeClosed(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CloseWriterSessionOutcomeClosed) MarshalJSON() ([]byte, error) {
+	type embed CloseWriterSessionOutcomeClosed
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*c),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, c.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (c *CloseWriterSessionOutcomeClosed) String() string {
+	if c == nil {
+		return "<nil>"
+	}
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The server had no open writer session for the namespace, or another writer fenced the
+// session before the close or during it. A close that finds no session changes
+// nothing, and a close that finds a fenced session drops it, so the server's next write
+// opens a new session, which claims the namespace.
+var (
+	closeWriterSessionOutcomeNotOpenFieldNamespaceID = big.NewInt(1 << 0)
+)
+
+type CloseWriterSessionOutcomeNotOpen struct {
+	// The namespace whose writer session the request closed.
+	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) GetNamespaceID() NamespaceID {
+	if c == nil {
+		return ""
+	}
+	return c.NamespaceID
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) GetExtraProperties() map[string]interface{} {
+	if c == nil {
+		return nil
+	}
+	return c.extraProperties
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) require(field *big.Int) {
+	if c.explicitFields == nil {
+		c.explicitFields = big.NewInt(0)
+	}
+	c.explicitFields.Or(c.explicitFields, field)
+}
+
+// SetNamespaceID sets the NamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (c *CloseWriterSessionOutcomeNotOpen) SetNamespaceID(namespaceID NamespaceID) {
+	c.NamespaceID = namespaceID
+	c.require(closeWriterSessionOutcomeNotOpenFieldNamespaceID)
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) UnmarshalJSON(data []byte) error {
+	type unmarshaler CloseWriterSessionOutcomeNotOpen
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*c = CloseWriterSessionOutcomeNotOpen(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *c)
+	if err != nil {
+		return err
+	}
+	c.extraProperties = extraProperties
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) MarshalJSON() ([]byte, error) {
+	type embed CloseWriterSessionOutcomeNotOpen
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*c),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, c.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (c *CloseWriterSessionOutcomeNotOpen) String() string {
+	if c == nil {
+		return "<nil>"
+	}
+	if len(c.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(c.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(c); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", c)
+}
+
+// The result of closing the server's writer session of a namespace.
+type CloseWriterSessionResponse struct {
+	Outcome string
+	Closed  *CloseWriterSessionOutcomeClosed
+	NotOpen *CloseWriterSessionOutcomeNotOpen
+
+	rawJSON json.RawMessage
+}
+
+func (c *CloseWriterSessionResponse) GetOutcome() string {
+	if c == nil {
+		return ""
+	}
+	return c.Outcome
+}
+
+func (c *CloseWriterSessionResponse) GetClosed() *CloseWriterSessionOutcomeClosed {
+	if c == nil {
+		return nil
+	}
+	return c.Closed
+}
+
+func (c *CloseWriterSessionResponse) GetNotOpen() *CloseWriterSessionOutcomeNotOpen {
+	if c == nil {
+		return nil
+	}
+	return c.NotOpen
+}
+
+func (c *CloseWriterSessionResponse) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	c.Outcome = unmarshaler.Outcome
+	if unmarshaler.Outcome == "" {
+		return fmt.Errorf("%T did not include discriminant outcome", c)
+	}
+	switch unmarshaler.Outcome {
+	case "closed":
+		value := new(CloseWriterSessionOutcomeClosed)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.Closed = value
+	case "not_open":
+		value := new(CloseWriterSessionOutcomeNotOpen)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		c.NotOpen = value
+	}
+	c.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (c CloseWriterSessionResponse) MarshalJSON() ([]byte, error) {
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	if c.Closed != nil {
+		return internal.MarshalJSONWithExtraProperty(c.Closed, "outcome", "closed")
+	}
+	if c.NotOpen != nil {
+		return internal.MarshalJSONWithExtraProperty(c.NotOpen, "outcome", "not_open")
+	}
+	if len(c.rawJSON) > 0 {
+		return c.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", c)
+}
+
+type CloseWriterSessionResponseVisitor interface {
+	VisitClosed(*CloseWriterSessionOutcomeClosed) error
+	VisitNotOpen(*CloseWriterSessionOutcomeNotOpen) error
+}
+
+func (c *CloseWriterSessionResponse) Accept(visitor CloseWriterSessionResponseVisitor) error {
+	if c.Closed != nil {
+		return visitor.VisitClosed(c.Closed)
+	}
+	if c.NotOpen != nil {
+		return visitor.VisitNotOpen(c.NotOpen)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", c)
+}
+
+func (c *CloseWriterSessionResponse) validate() error {
+	if c == nil {
+		return fmt.Errorf("type %T is nil", c)
+	}
+	var fields []string
+	if c.Closed != nil {
+		fields = append(fields, "closed")
+	}
+	if c.NotOpen != nil {
+		fields = append(fields, "not_open")
+	}
+	if len(fields) == 0 {
+		if c.Outcome != "" {
+			if len(c.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", c, c.Outcome)
+		}
+		return fmt.Errorf("type %T is empty", c)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", c, fields)
+	}
+	if c.Outcome != "" {
+		field := fields[0]
+		if c.Outcome != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				c,
+				c.Outcome,
+				c,
+			)
+		}
+	}
+	return nil
 }
 
 // One commit, including its identity and the events it applied.
@@ -1353,9 +1697,9 @@ func (d *DownloadRange) String() string {
 // The maintenance that the writer of a namespace has due, from the due report of the maintenance
 // API.
 var (
-	dueMaintenanceResponseFieldCompaction       = big.NewInt(1 << 0)
+	dueMaintenanceResponseFieldCompactionDue    = big.NewInt(1 << 0)
 	dueMaintenanceResponseFieldFold             = big.NewInt(1 << 1)
-	dueMaintenanceResponseFieldIndex            = big.NewInt(1 << 2)
+	dueMaintenanceResponseFieldGrepIndexDue     = big.NewInt(1 << 2)
 	dueMaintenanceResponseFieldNamespaceID      = big.NewInt(1 << 3)
 	dueMaintenanceResponseFieldRetentionAdvance = big.NewInt(1 << 4)
 )
@@ -1363,14 +1707,14 @@ var (
 type DueMaintenanceResponse struct {
 	// Whether a metadata compaction unit is due on the current manifest. A unit becomes due only
 	// when a publication changes the manifest's runs, such as a fold's, so this item has no time.
-	Compaction bool `json:"compaction" url:"compaction"`
+	CompactionDue bool `json:"compaction_due" url:"compaction_due"`
 	// When a fold of the WAL tail is due.
 	Fold *FoldDue `json:"fold" url:"fold"`
 	// Whether the namespace's grep index has work to build: a backfill, a reorganization, or a
 	// build of commits that the index doesn't cover yet. It's present on a server whose
 	// configuration includes the grep index, whether or not its writer builds, and absent on
 	// any other server.
-	Index *bool `json:"index,omitempty" url:"index,omitempty"`
+	GrepIndexDue *bool `json:"grep_index_due,omitempty" url:"grep_index_due,omitempty"`
 	// The namespace that the report describes.
 	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
 	// When an advance of the retention floor under the namespace's retention window moves the
@@ -1384,11 +1728,11 @@ type DueMaintenanceResponse struct {
 	rawJSON         json.RawMessage
 }
 
-func (d *DueMaintenanceResponse) GetCompaction() bool {
+func (d *DueMaintenanceResponse) GetCompactionDue() bool {
 	if d == nil {
 		return false
 	}
-	return d.Compaction
+	return d.CompactionDue
 }
 
 func (d *DueMaintenanceResponse) GetFold() *FoldDue {
@@ -1398,11 +1742,11 @@ func (d *DueMaintenanceResponse) GetFold() *FoldDue {
 	return d.Fold
 }
 
-func (d *DueMaintenanceResponse) GetIndex() *bool {
+func (d *DueMaintenanceResponse) GetGrepIndexDue() *bool {
 	if d == nil {
 		return nil
 	}
-	return d.Index
+	return d.GrepIndexDue
 }
 
 func (d *DueMaintenanceResponse) GetNamespaceID() NamespaceID {
@@ -1433,11 +1777,11 @@ func (d *DueMaintenanceResponse) require(field *big.Int) {
 	d.explicitFields.Or(d.explicitFields, field)
 }
 
-// SetCompaction sets the Compaction field and marks it as non-optional;
+// SetCompactionDue sets the CompactionDue field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DueMaintenanceResponse) SetCompaction(compaction bool) {
-	d.Compaction = compaction
-	d.require(dueMaintenanceResponseFieldCompaction)
+func (d *DueMaintenanceResponse) SetCompactionDue(compactionDue bool) {
+	d.CompactionDue = compactionDue
+	d.require(dueMaintenanceResponseFieldCompactionDue)
 }
 
 // SetFold sets the Fold field and marks it as non-optional;
@@ -1447,11 +1791,11 @@ func (d *DueMaintenanceResponse) SetFold(fold *FoldDue) {
 	d.require(dueMaintenanceResponseFieldFold)
 }
 
-// SetIndex sets the Index field and marks it as non-optional;
+// SetGrepIndexDue sets the GrepIndexDue field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DueMaintenanceResponse) SetIndex(index *bool) {
-	d.Index = index
-	d.require(dueMaintenanceResponseFieldIndex)
+func (d *DueMaintenanceResponse) SetGrepIndexDue(grepIndexDue *bool) {
+	d.GrepIndexDue = grepIndexDue
+	d.require(dueMaintenanceResponseFieldGrepIndexDue)
 }
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
@@ -1587,7 +1931,8 @@ var (
 	errorDetailsFieldSizeBytes                    = big.NewInt(1 << 35)
 	errorDetailsFieldSourceAfterSeq               = big.NewInt(1 << 36)
 	errorDetailsFieldSourceNamespaceID            = big.NewInt(1 << 37)
-	errorDetailsFieldSplitAtSeq                   = big.NewInt(1 << 38)
+	errorDetailsFieldSourceRetentionFloorSeq      = big.NewInt(1 << 38)
+	errorDetailsFieldSplitAtSeq                   = big.NewInt(1 << 39)
 )
 
 type ErrorDetails struct {
@@ -1678,6 +2023,8 @@ type ErrorDetails struct {
 	// The fork of a refused merge: the fork whose range conflicts, or whose range starts below
 	// its own retention floor.
 	SourceNamespaceID *NamespaceID `json:"source_namespace_id,omitempty" url:"source_namespace_id,omitempty"`
+	// The fork's own retention floor, when a merge's range starts below it.
+	SourceRetentionFloorSeq *CommitSeq `json:"source_retention_floor_seq,omitempty" url:"source_retention_floor_seq,omitempty"`
 	// The split hint of a merge that exceeded a bound: a fork sequence such that a merge of the
 	// fork's commits through it fits. It's absent when no shorter range fits.
 	SplitAtSeq *CommitSeq `json:"split_at_seq,omitempty" url:"split_at_seq,omitempty"`
@@ -1953,6 +2300,13 @@ func (e *ErrorDetails) GetSourceNamespaceID() *NamespaceID {
 		return nil
 	}
 	return e.SourceNamespaceID
+}
+
+func (e *ErrorDetails) GetSourceRetentionFloorSeq() *CommitSeq {
+	if e == nil {
+		return nil
+	}
+	return e.SourceRetentionFloorSeq
 }
 
 func (e *ErrorDetails) GetSplitAtSeq() *CommitSeq {
@@ -2240,6 +2594,13 @@ func (e *ErrorDetails) SetSourceAfterSeq(sourceAfterSeq *CommitSeq) {
 func (e *ErrorDetails) SetSourceNamespaceID(sourceNamespaceID *NamespaceID) {
 	e.SourceNamespaceID = sourceNamespaceID
 	e.require(errorDetailsFieldSourceNamespaceID)
+}
+
+// SetSourceRetentionFloorSeq sets the SourceRetentionFloorSeq field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (e *ErrorDetails) SetSourceRetentionFloorSeq(sourceRetentionFloorSeq *CommitSeq) {
+	e.SourceRetentionFloorSeq = sourceRetentionFloorSeq
+	e.require(errorDetailsFieldSourceRetentionFloorSeq)
 }
 
 // SetSplitAtSeq sets the SplitAtSeq field and marks it as non-optional;
@@ -5813,15 +6174,16 @@ func (i InodeKind) Ptr() *InodeKind {
 	return &i
 }
 
-// A build result, as `Namespace::build_compaction_unit` and `GrepWorker::build` in the embedded
-// runtime return it.
+// A build result, which a builder makes outside the namespace's writer and an `install` job
+// installs.
 //
-// The result records the manifest that the build planned from, its inputs and its outputs, and
-// no time, floor, placement or run number.
+// The result records the manifest that the build planned from, its inputs and its outputs. A
+// compaction unit's result also records the tier that the build planned its output for. A
+// result records no time, floor or run number.
 type InstallBuild struct {
-	Kind               string
-	Extension          *InstallBuildExtension
-	MetadataCompaction *InstallBuildMetadataCompaction
+	Kind       string
+	Compaction *InstallBuildCompaction
+	Extension  *InstallBuildExtension
 
 	rawJSON json.RawMessage
 }
@@ -5833,18 +6195,18 @@ func (i *InstallBuild) GetKind() string {
 	return i.Kind
 }
 
+func (i *InstallBuild) GetCompaction() *InstallBuildCompaction {
+	if i == nil {
+		return nil
+	}
+	return i.Compaction
+}
+
 func (i *InstallBuild) GetExtension() *InstallBuildExtension {
 	if i == nil {
 		return nil
 	}
 	return i.Extension
-}
-
-func (i *InstallBuild) GetMetadataCompaction() *InstallBuildMetadataCompaction {
-	if i == nil {
-		return nil
-	}
-	return i.MetadataCompaction
 }
 
 func (i *InstallBuild) UnmarshalJSON(data []byte) error {
@@ -5859,18 +6221,18 @@ func (i *InstallBuild) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("%T did not include discriminant kind", i)
 	}
 	switch unmarshaler.Kind {
+	case "compaction":
+		value := new(InstallBuildCompaction)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.Compaction = value
 	case "extension":
 		value := new(InstallBuildExtension)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
 		i.Extension = value
-	case "metadata_compaction":
-		value := new(InstallBuildMetadataCompaction)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		i.MetadataCompaction = value
 	}
 	i.rawJSON = json.RawMessage(data)
 	return nil
@@ -5880,11 +6242,11 @@ func (i InstallBuild) MarshalJSON() ([]byte, error) {
 	if err := i.validate(); err != nil {
 		return nil, err
 	}
+	if i.Compaction != nil {
+		return internal.MarshalJSONWithExtraProperty(i.Compaction, "kind", "compaction")
+	}
 	if i.Extension != nil {
 		return internal.MarshalJSONWithExtraProperty(i.Extension, "kind", "extension")
-	}
-	if i.MetadataCompaction != nil {
-		return internal.MarshalJSONWithExtraProperty(i.MetadataCompaction, "kind", "metadata_compaction")
 	}
 	if len(i.rawJSON) > 0 {
 		return i.rawJSON, nil
@@ -5893,16 +6255,16 @@ func (i InstallBuild) MarshalJSON() ([]byte, error) {
 }
 
 type InstallBuildVisitor interface {
+	VisitCompaction(*InstallBuildCompaction) error
 	VisitExtension(*InstallBuildExtension) error
-	VisitMetadataCompaction(*InstallBuildMetadataCompaction) error
 }
 
 func (i *InstallBuild) Accept(visitor InstallBuildVisitor) error {
+	if i.Compaction != nil {
+		return visitor.VisitCompaction(i.Compaction)
+	}
 	if i.Extension != nil {
 		return visitor.VisitExtension(i.Extension)
-	}
-	if i.MetadataCompaction != nil {
-		return visitor.VisitMetadataCompaction(i.MetadataCompaction)
 	}
 	return fmt.Errorf("type %T does not define a non-empty union type", i)
 }
@@ -5912,11 +6274,11 @@ func (i *InstallBuild) validate() error {
 		return fmt.Errorf("type %T is nil", i)
 	}
 	var fields []string
+	if i.Compaction != nil {
+		fields = append(fields, "compaction")
+	}
 	if i.Extension != nil {
 		fields = append(fields, "extension")
-	}
-	if i.MetadataCompaction != nil {
-		fields = append(fields, "metadata_compaction")
 	}
 	if len(fields) == 0 {
 		if i.Kind != "" {
@@ -5942,6 +6304,183 @@ func (i *InstallBuild) validate() error {
 		}
 	}
 	return nil
+}
+
+// A metadata compaction unit's result.
+var (
+	installBuildCompactionFieldGroup          = big.NewInt(1 << 0)
+	installBuildCompactionFieldInputRuns      = big.NewInt(1 << 1)
+	installBuildCompactionFieldInputSegments  = big.NewInt(1 << 2)
+	installBuildCompactionFieldOutputSegments = big.NewInt(1 << 3)
+	installBuildCompactionFieldPlannedFrom    = big.NewInt(1 << 4)
+	installBuildCompactionFieldPlannedTier    = big.NewInt(1 << 5)
+)
+
+type InstallBuildCompaction struct {
+	// The family group that the unit compacted.
+	Group MetadataFamilyGroup `json:"group" url:"group"`
+	// The input runs, in compaction order.
+	InputRuns []RunNo `json:"input_runs" url:"input_runs"`
+	// The descriptors of the group's segments in the input runs, as the manifest that the
+	// build planned from lists them, which the manifest that the install publishes over
+	// must still list.
+	InputSegments []*MetadataSegmentRef `json:"input_segments" url:"input_segments"`
+	// The descriptors of the output segments, which the build wrote with fresh IDs. Each
+	// records the namespace as its owner.
+	OutputSegments []*MetadataSegmentRef `json:"output_segments" url:"output_segments"`
+	// The reference of the manifest that the build planned from, whose `head_seq` a base
+	// output is placed at.
+	PlannedFrom *ManifestRef `json:"planned_from" url:"planned_from"`
+	// The tier that the build planned its output for. It's `base` when the build's window
+	// included the group's oldest run in the manifest that the build planned from, so the
+	// build dropped the rows that a base may drop, and `delta` otherwise.
+	PlannedTier RunTier `json:"planned_tier" url:"planned_tier"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InstallBuildCompaction) GetGroup() MetadataFamilyGroup {
+	if i == nil {
+		return ""
+	}
+	return i.Group
+}
+
+func (i *InstallBuildCompaction) GetInputRuns() []RunNo {
+	if i == nil {
+		return nil
+	}
+	return i.InputRuns
+}
+
+func (i *InstallBuildCompaction) GetInputSegments() []*MetadataSegmentRef {
+	if i == nil {
+		return nil
+	}
+	return i.InputSegments
+}
+
+func (i *InstallBuildCompaction) GetOutputSegments() []*MetadataSegmentRef {
+	if i == nil {
+		return nil
+	}
+	return i.OutputSegments
+}
+
+func (i *InstallBuildCompaction) GetPlannedFrom() *ManifestRef {
+	if i == nil {
+		return nil
+	}
+	return i.PlannedFrom
+}
+
+func (i *InstallBuildCompaction) GetPlannedTier() RunTier {
+	if i == nil {
+		return ""
+	}
+	return i.PlannedTier
+}
+
+func (i *InstallBuildCompaction) GetExtraProperties() map[string]interface{} {
+	if i == nil {
+		return nil
+	}
+	return i.extraProperties
+}
+
+func (i *InstallBuildCompaction) require(field *big.Int) {
+	if i.explicitFields == nil {
+		i.explicitFields = big.NewInt(0)
+	}
+	i.explicitFields.Or(i.explicitFields, field)
+}
+
+// SetGroup sets the Group field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetGroup(group MetadataFamilyGroup) {
+	i.Group = group
+	i.require(installBuildCompactionFieldGroup)
+}
+
+// SetInputRuns sets the InputRuns field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetInputRuns(inputRuns []RunNo) {
+	i.InputRuns = inputRuns
+	i.require(installBuildCompactionFieldInputRuns)
+}
+
+// SetInputSegments sets the InputSegments field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetInputSegments(inputSegments []*MetadataSegmentRef) {
+	i.InputSegments = inputSegments
+	i.require(installBuildCompactionFieldInputSegments)
+}
+
+// SetOutputSegments sets the OutputSegments field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetOutputSegments(outputSegments []*MetadataSegmentRef) {
+	i.OutputSegments = outputSegments
+	i.require(installBuildCompactionFieldOutputSegments)
+}
+
+// SetPlannedFrom sets the PlannedFrom field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetPlannedFrom(plannedFrom *ManifestRef) {
+	i.PlannedFrom = plannedFrom
+	i.require(installBuildCompactionFieldPlannedFrom)
+}
+
+// SetPlannedTier sets the PlannedTier field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallBuildCompaction) SetPlannedTier(plannedTier RunTier) {
+	i.PlannedTier = plannedTier
+	i.require(installBuildCompactionFieldPlannedTier)
+}
+
+func (i *InstallBuildCompaction) UnmarshalJSON(data []byte) error {
+	type unmarshaler InstallBuildCompaction
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InstallBuildCompaction(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InstallBuildCompaction) MarshalJSON() ([]byte, error) {
+	type embed InstallBuildCompaction
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*i),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, i.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (i *InstallBuildCompaction) String() string {
+	if i == nil {
+		return "<nil>"
+	}
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
 }
 
 // An extension's result, such as grep's, which lists its changes to the extension's entry
@@ -6121,164 +6660,6 @@ func (i *InstallBuildExtension) String() string {
 	return fmt.Sprintf("%#v", i)
 }
 
-// A metadata compaction unit's result.
-var (
-	installBuildMetadataCompactionFieldGroup          = big.NewInt(1 << 0)
-	installBuildMetadataCompactionFieldInputRuns      = big.NewInt(1 << 1)
-	installBuildMetadataCompactionFieldInputSegments  = big.NewInt(1 << 2)
-	installBuildMetadataCompactionFieldOutputSegments = big.NewInt(1 << 3)
-	installBuildMetadataCompactionFieldPlannedFrom    = big.NewInt(1 << 4)
-)
-
-type InstallBuildMetadataCompaction struct {
-	// The family group that the unit compacted.
-	Group MetadataFamilyGroup `json:"group" url:"group"`
-	// The input runs, in compaction order.
-	InputRuns []RunNo `json:"input_runs" url:"input_runs"`
-	// The descriptors of the group's segments in the input runs, as the manifest that the
-	// build planned from lists them, which the manifest that the install publishes over
-	// must still list.
-	InputSegments []*MetadataSegmentRef `json:"input_segments" url:"input_segments"`
-	// The descriptors of the output segments, which the build wrote with fresh IDs. Each
-	// records the namespace as its owner.
-	OutputSegments []*MetadataSegmentRef `json:"output_segments" url:"output_segments"`
-	// The reference of the manifest that the build planned from, whose `head_seq` a base
-	// output is placed at.
-	PlannedFrom *ManifestRef `json:"planned_from" url:"planned_from"`
-
-	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-	explicitFields *big.Int `json:"-" url:"-"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (i *InstallBuildMetadataCompaction) GetGroup() MetadataFamilyGroup {
-	if i == nil {
-		return ""
-	}
-	return i.Group
-}
-
-func (i *InstallBuildMetadataCompaction) GetInputRuns() []RunNo {
-	if i == nil {
-		return nil
-	}
-	return i.InputRuns
-}
-
-func (i *InstallBuildMetadataCompaction) GetInputSegments() []*MetadataSegmentRef {
-	if i == nil {
-		return nil
-	}
-	return i.InputSegments
-}
-
-func (i *InstallBuildMetadataCompaction) GetOutputSegments() []*MetadataSegmentRef {
-	if i == nil {
-		return nil
-	}
-	return i.OutputSegments
-}
-
-func (i *InstallBuildMetadataCompaction) GetPlannedFrom() *ManifestRef {
-	if i == nil {
-		return nil
-	}
-	return i.PlannedFrom
-}
-
-func (i *InstallBuildMetadataCompaction) GetExtraProperties() map[string]interface{} {
-	if i == nil {
-		return nil
-	}
-	return i.extraProperties
-}
-
-func (i *InstallBuildMetadataCompaction) require(field *big.Int) {
-	if i.explicitFields == nil {
-		i.explicitFields = big.NewInt(0)
-	}
-	i.explicitFields.Or(i.explicitFields, field)
-}
-
-// SetGroup sets the Group field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallBuildMetadataCompaction) SetGroup(group MetadataFamilyGroup) {
-	i.Group = group
-	i.require(installBuildMetadataCompactionFieldGroup)
-}
-
-// SetInputRuns sets the InputRuns field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallBuildMetadataCompaction) SetInputRuns(inputRuns []RunNo) {
-	i.InputRuns = inputRuns
-	i.require(installBuildMetadataCompactionFieldInputRuns)
-}
-
-// SetInputSegments sets the InputSegments field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallBuildMetadataCompaction) SetInputSegments(inputSegments []*MetadataSegmentRef) {
-	i.InputSegments = inputSegments
-	i.require(installBuildMetadataCompactionFieldInputSegments)
-}
-
-// SetOutputSegments sets the OutputSegments field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallBuildMetadataCompaction) SetOutputSegments(outputSegments []*MetadataSegmentRef) {
-	i.OutputSegments = outputSegments
-	i.require(installBuildMetadataCompactionFieldOutputSegments)
-}
-
-// SetPlannedFrom sets the PlannedFrom field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallBuildMetadataCompaction) SetPlannedFrom(plannedFrom *ManifestRef) {
-	i.PlannedFrom = plannedFrom
-	i.require(installBuildMetadataCompactionFieldPlannedFrom)
-}
-
-func (i *InstallBuildMetadataCompaction) UnmarshalJSON(data []byte) error {
-	type unmarshaler InstallBuildMetadataCompaction
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*i = InstallBuildMetadataCompaction(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *i)
-	if err != nil {
-		return err
-	}
-	i.extraProperties = extraProperties
-	i.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (i *InstallBuildMetadataCompaction) MarshalJSON() ([]byte, error) {
-	type embed InstallBuildMetadataCompaction
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*i),
-	}
-	explicitMarshaler := internal.HandleExplicitFields(marshaler, i.explicitFields)
-	return json.Marshal(explicitMarshaler)
-}
-
-func (i *InstallBuildMetadataCompaction) String() string {
-	if i == nil {
-		return "<nil>"
-	}
-	if len(i.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(i); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", i)
-}
-
 // Whether an `install` job published the build result's manifest or refused the result.
 //
 // A newer server can return an outcome that isn't listed here.
@@ -6416,7 +6797,7 @@ var (
 
 type InstallJobOutcomeInstalled struct {
 	// Whether a metadata compaction unit is due on that manifest, as the due report's
-	// `compaction` reports it. A builder of compaction units builds again while it's
+	// `compaction_due` reports it. A builder of compaction units builds again while it's
 	// `true`.
 	CompactionDue bool `json:"compaction_due" url:"compaction_due"`
 	// The number of the manifest that the job published.
@@ -6606,15 +6987,16 @@ func (i *InstallJobOutcomeRefused) String() string {
 // A refusal isn't a failure of the writer, and a newer server can return a reason that isn't
 // listed here.
 type InstallRefusal struct {
-	Kind                     string
-	InputsGone               *InstallRefusalInputsGone
-	InvalidCandidate         *InstallRefusalInvalidCandidate
-	OutputChecksumMismatch   *InstallRefusalOutputChecksumMismatch
-	OutputMissing            *InstallRefusalOutputMissing
-	OutputOfAnotherNamespace *InstallRefusalOutputOfAnotherNamespace
-	OutputTooOld             *InstallRefusalOutputTooOld
-	OutputWithoutTimestamp   *InstallRefusalOutputWithoutTimestamp
-	PlannedAheadOfBasis      *InstallRefusalPlannedAheadOfBasis
+	Kind                      string
+	InputsGone                *InstallRefusalInputsGone
+	InvalidManifest           *InstallRefusalInvalidManifest
+	OlderRunBelowBase         *InstallRefusalOlderRunBelowBase
+	OutputChecksumMismatch    *InstallRefusalOutputChecksumMismatch
+	OutputMissing             *InstallRefusalOutputMissing
+	OutputNoProviderTimestamp *InstallRefusalOutputNoProviderTimestamp
+	OutputOfAnotherNamespace  *InstallRefusalOutputOfAnotherNamespace
+	OutputTooOld              *InstallRefusalOutputTooOld
+	PlannedAheadOfBasis       *InstallRefusalPlannedAheadOfBasis
 
 	rawJSON json.RawMessage
 }
@@ -6633,11 +7015,18 @@ func (i *InstallRefusal) GetInputsGone() *InstallRefusalInputsGone {
 	return i.InputsGone
 }
 
-func (i *InstallRefusal) GetInvalidCandidate() *InstallRefusalInvalidCandidate {
+func (i *InstallRefusal) GetInvalidManifest() *InstallRefusalInvalidManifest {
 	if i == nil {
 		return nil
 	}
-	return i.InvalidCandidate
+	return i.InvalidManifest
+}
+
+func (i *InstallRefusal) GetOlderRunBelowBase() *InstallRefusalOlderRunBelowBase {
+	if i == nil {
+		return nil
+	}
+	return i.OlderRunBelowBase
 }
 
 func (i *InstallRefusal) GetOutputChecksumMismatch() *InstallRefusalOutputChecksumMismatch {
@@ -6654,6 +7043,13 @@ func (i *InstallRefusal) GetOutputMissing() *InstallRefusalOutputMissing {
 	return i.OutputMissing
 }
 
+func (i *InstallRefusal) GetOutputNoProviderTimestamp() *InstallRefusalOutputNoProviderTimestamp {
+	if i == nil {
+		return nil
+	}
+	return i.OutputNoProviderTimestamp
+}
+
 func (i *InstallRefusal) GetOutputOfAnotherNamespace() *InstallRefusalOutputOfAnotherNamespace {
 	if i == nil {
 		return nil
@@ -6666,13 +7062,6 @@ func (i *InstallRefusal) GetOutputTooOld() *InstallRefusalOutputTooOld {
 		return nil
 	}
 	return i.OutputTooOld
-}
-
-func (i *InstallRefusal) GetOutputWithoutTimestamp() *InstallRefusalOutputWithoutTimestamp {
-	if i == nil {
-		return nil
-	}
-	return i.OutputWithoutTimestamp
 }
 
 func (i *InstallRefusal) GetPlannedAheadOfBasis() *InstallRefusalPlannedAheadOfBasis {
@@ -6700,12 +7089,18 @@ func (i *InstallRefusal) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		i.InputsGone = value
-	case "invalid_candidate":
-		value := new(InstallRefusalInvalidCandidate)
+	case "invalid_manifest":
+		value := new(InstallRefusalInvalidManifest)
 		if err := json.Unmarshal(data, &value); err != nil {
 			return err
 		}
-		i.InvalidCandidate = value
+		i.InvalidManifest = value
+	case "older_run_below_base":
+		value := new(InstallRefusalOlderRunBelowBase)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.OlderRunBelowBase = value
 	case "output_checksum_mismatch":
 		value := new(InstallRefusalOutputChecksumMismatch)
 		if err := json.Unmarshal(data, &value); err != nil {
@@ -6718,6 +7113,12 @@ func (i *InstallRefusal) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		i.OutputMissing = value
+	case "output_no_provider_timestamp":
+		value := new(InstallRefusalOutputNoProviderTimestamp)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		i.OutputNoProviderTimestamp = value
 	case "output_of_another_namespace":
 		value := new(InstallRefusalOutputOfAnotherNamespace)
 		if err := json.Unmarshal(data, &value); err != nil {
@@ -6730,12 +7131,6 @@ func (i *InstallRefusal) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		i.OutputTooOld = value
-	case "output_without_timestamp":
-		value := new(InstallRefusalOutputWithoutTimestamp)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		i.OutputWithoutTimestamp = value
 	case "planned_ahead_of_basis":
 		value := new(InstallRefusalPlannedAheadOfBasis)
 		if err := json.Unmarshal(data, &value); err != nil {
@@ -6754,8 +7149,11 @@ func (i InstallRefusal) MarshalJSON() ([]byte, error) {
 	if i.InputsGone != nil {
 		return internal.MarshalJSONWithExtraProperty(i.InputsGone, "kind", "inputs_gone")
 	}
-	if i.InvalidCandidate != nil {
-		return internal.MarshalJSONWithExtraProperty(i.InvalidCandidate, "kind", "invalid_candidate")
+	if i.InvalidManifest != nil {
+		return internal.MarshalJSONWithExtraProperty(i.InvalidManifest, "kind", "invalid_manifest")
+	}
+	if i.OlderRunBelowBase != nil {
+		return internal.MarshalJSONWithExtraProperty(i.OlderRunBelowBase, "kind", "older_run_below_base")
 	}
 	if i.OutputChecksumMismatch != nil {
 		return internal.MarshalJSONWithExtraProperty(i.OutputChecksumMismatch, "kind", "output_checksum_mismatch")
@@ -6763,14 +7161,14 @@ func (i InstallRefusal) MarshalJSON() ([]byte, error) {
 	if i.OutputMissing != nil {
 		return internal.MarshalJSONWithExtraProperty(i.OutputMissing, "kind", "output_missing")
 	}
+	if i.OutputNoProviderTimestamp != nil {
+		return internal.MarshalJSONWithExtraProperty(i.OutputNoProviderTimestamp, "kind", "output_no_provider_timestamp")
+	}
 	if i.OutputOfAnotherNamespace != nil {
 		return internal.MarshalJSONWithExtraProperty(i.OutputOfAnotherNamespace, "kind", "output_of_another_namespace")
 	}
 	if i.OutputTooOld != nil {
 		return internal.MarshalJSONWithExtraProperty(i.OutputTooOld, "kind", "output_too_old")
-	}
-	if i.OutputWithoutTimestamp != nil {
-		return internal.MarshalJSONWithExtraProperty(i.OutputWithoutTimestamp, "kind", "output_without_timestamp")
 	}
 	if i.PlannedAheadOfBasis != nil {
 		return internal.MarshalJSONWithExtraProperty(i.PlannedAheadOfBasis, "kind", "planned_ahead_of_basis")
@@ -6783,12 +7181,13 @@ func (i InstallRefusal) MarshalJSON() ([]byte, error) {
 
 type InstallRefusalVisitor interface {
 	VisitInputsGone(*InstallRefusalInputsGone) error
-	VisitInvalidCandidate(*InstallRefusalInvalidCandidate) error
+	VisitInvalidManifest(*InstallRefusalInvalidManifest) error
+	VisitOlderRunBelowBase(*InstallRefusalOlderRunBelowBase) error
 	VisitOutputChecksumMismatch(*InstallRefusalOutputChecksumMismatch) error
 	VisitOutputMissing(*InstallRefusalOutputMissing) error
+	VisitOutputNoProviderTimestamp(*InstallRefusalOutputNoProviderTimestamp) error
 	VisitOutputOfAnotherNamespace(*InstallRefusalOutputOfAnotherNamespace) error
 	VisitOutputTooOld(*InstallRefusalOutputTooOld) error
-	VisitOutputWithoutTimestamp(*InstallRefusalOutputWithoutTimestamp) error
 	VisitPlannedAheadOfBasis(*InstallRefusalPlannedAheadOfBasis) error
 }
 
@@ -6796,8 +7195,11 @@ func (i *InstallRefusal) Accept(visitor InstallRefusalVisitor) error {
 	if i.InputsGone != nil {
 		return visitor.VisitInputsGone(i.InputsGone)
 	}
-	if i.InvalidCandidate != nil {
-		return visitor.VisitInvalidCandidate(i.InvalidCandidate)
+	if i.InvalidManifest != nil {
+		return visitor.VisitInvalidManifest(i.InvalidManifest)
+	}
+	if i.OlderRunBelowBase != nil {
+		return visitor.VisitOlderRunBelowBase(i.OlderRunBelowBase)
 	}
 	if i.OutputChecksumMismatch != nil {
 		return visitor.VisitOutputChecksumMismatch(i.OutputChecksumMismatch)
@@ -6805,14 +7207,14 @@ func (i *InstallRefusal) Accept(visitor InstallRefusalVisitor) error {
 	if i.OutputMissing != nil {
 		return visitor.VisitOutputMissing(i.OutputMissing)
 	}
+	if i.OutputNoProviderTimestamp != nil {
+		return visitor.VisitOutputNoProviderTimestamp(i.OutputNoProviderTimestamp)
+	}
 	if i.OutputOfAnotherNamespace != nil {
 		return visitor.VisitOutputOfAnotherNamespace(i.OutputOfAnotherNamespace)
 	}
 	if i.OutputTooOld != nil {
 		return visitor.VisitOutputTooOld(i.OutputTooOld)
-	}
-	if i.OutputWithoutTimestamp != nil {
-		return visitor.VisitOutputWithoutTimestamp(i.OutputWithoutTimestamp)
 	}
 	if i.PlannedAheadOfBasis != nil {
 		return visitor.VisitPlannedAheadOfBasis(i.PlannedAheadOfBasis)
@@ -6828,8 +7230,11 @@ func (i *InstallRefusal) validate() error {
 	if i.InputsGone != nil {
 		fields = append(fields, "inputs_gone")
 	}
-	if i.InvalidCandidate != nil {
-		fields = append(fields, "invalid_candidate")
+	if i.InvalidManifest != nil {
+		fields = append(fields, "invalid_manifest")
+	}
+	if i.OlderRunBelowBase != nil {
+		fields = append(fields, "older_run_below_base")
 	}
 	if i.OutputChecksumMismatch != nil {
 		fields = append(fields, "output_checksum_mismatch")
@@ -6837,14 +7242,14 @@ func (i *InstallRefusal) validate() error {
 	if i.OutputMissing != nil {
 		fields = append(fields, "output_missing")
 	}
+	if i.OutputNoProviderTimestamp != nil {
+		fields = append(fields, "output_no_provider_timestamp")
+	}
 	if i.OutputOfAnotherNamespace != nil {
 		fields = append(fields, "output_of_another_namespace")
 	}
 	if i.OutputTooOld != nil {
 		fields = append(fields, "output_too_old")
-	}
-	if i.OutputWithoutTimestamp != nil {
-		fields = append(fields, "output_without_timestamp")
 	}
 	if i.PlannedAheadOfBasis != nil {
 		fields = append(fields, "planned_ahead_of_basis")
@@ -6947,10 +7352,10 @@ func (i *InstallRefusalInputsGone) String() string {
 // The replacement manifest fails the validation that a reader applies when it decodes a
 // manifest.
 var (
-	installRefusalInvalidCandidateFieldMessage = big.NewInt(1 << 0)
+	installRefusalInvalidManifestFieldMessage = big.NewInt(1 << 0)
 )
 
-type InstallRefusalInvalidCandidate struct {
+type InstallRefusalInvalidManifest struct {
 	// The reader's error.
 	Message string `json:"message" url:"message"`
 
@@ -6961,21 +7366,21 @@ type InstallRefusalInvalidCandidate struct {
 	rawJSON         json.RawMessage
 }
 
-func (i *InstallRefusalInvalidCandidate) GetMessage() string {
+func (i *InstallRefusalInvalidManifest) GetMessage() string {
 	if i == nil {
 		return ""
 	}
 	return i.Message
 }
 
-func (i *InstallRefusalInvalidCandidate) GetExtraProperties() map[string]interface{} {
+func (i *InstallRefusalInvalidManifest) GetExtraProperties() map[string]interface{} {
 	if i == nil {
 		return nil
 	}
 	return i.extraProperties
 }
 
-func (i *InstallRefusalInvalidCandidate) require(field *big.Int) {
+func (i *InstallRefusalInvalidManifest) require(field *big.Int) {
 	if i.explicitFields == nil {
 		i.explicitFields = big.NewInt(0)
 	}
@@ -6984,18 +7389,18 @@ func (i *InstallRefusalInvalidCandidate) require(field *big.Int) {
 
 // SetMessage sets the Message field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallRefusalInvalidCandidate) SetMessage(message string) {
+func (i *InstallRefusalInvalidManifest) SetMessage(message string) {
 	i.Message = message
-	i.require(installRefusalInvalidCandidateFieldMessage)
+	i.require(installRefusalInvalidManifestFieldMessage)
 }
 
-func (i *InstallRefusalInvalidCandidate) UnmarshalJSON(data []byte) error {
-	type unmarshaler InstallRefusalInvalidCandidate
+func (i *InstallRefusalInvalidManifest) UnmarshalJSON(data []byte) error {
+	type unmarshaler InstallRefusalInvalidManifest
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*i = InstallRefusalInvalidCandidate(value)
+	*i = InstallRefusalInvalidManifest(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *i)
 	if err != nil {
 		return err
@@ -7005,8 +7410,8 @@ func (i *InstallRefusalInvalidCandidate) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (i *InstallRefusalInvalidCandidate) MarshalJSON() ([]byte, error) {
-	type embed InstallRefusalInvalidCandidate
+func (i *InstallRefusalInvalidManifest) MarshalJSON() ([]byte, error) {
+	type embed InstallRefusalInvalidManifest
 	var marshaler = struct {
 		embed
 	}{
@@ -7016,7 +7421,76 @@ func (i *InstallRefusalInvalidCandidate) MarshalJSON() ([]byte, error) {
 	return json.Marshal(explicitMarshaler)
 }
 
-func (i *InstallRefusalInvalidCandidate) String() string {
+func (i *InstallRefusalInvalidManifest) String() string {
+	if i == nil {
+		return "<nil>"
+	}
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// The build planned its output as the group's base, and the manifest that the install
+// publishes over has an older run of the group below the result's inputs. A base's build
+// drops rows that an older run's rows would need, so the install doesn't place such an
+// output as a delta.
+type InstallRefusalOlderRunBelowBase struct {
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InstallRefusalOlderRunBelowBase) GetExtraProperties() map[string]interface{} {
+	if i == nil {
+		return nil
+	}
+	return i.extraProperties
+}
+
+func (i *InstallRefusalOlderRunBelowBase) require(field *big.Int) {
+	if i.explicitFields == nil {
+		i.explicitFields = big.NewInt(0)
+	}
+	i.explicitFields.Or(i.explicitFields, field)
+}
+
+func (i *InstallRefusalOlderRunBelowBase) UnmarshalJSON(data []byte) error {
+	type unmarshaler InstallRefusalOlderRunBelowBase
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InstallRefusalOlderRunBelowBase(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InstallRefusalOlderRunBelowBase) MarshalJSON() ([]byte, error) {
+	type embed InstallRefusalOlderRunBelowBase
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*i),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, i.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (i *InstallRefusalOlderRunBelowBase) String() string {
 	if i == nil {
 		return "<nil>"
 	}
@@ -7189,6 +7663,93 @@ func (i *InstallRefusalOutputMissing) MarshalJSON() ([]byte, error) {
 }
 
 func (i *InstallRefusalOutputMissing) String() string {
+	if i == nil {
+		return "<nil>"
+	}
+	if len(i.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(i); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", i)
+}
+
+// An output's HEAD returned no modification time, so nothing shows that a collection can't
+// have deleted the output.
+var (
+	installRefusalOutputNoProviderTimestampFieldObjectKey = big.NewInt(1 << 0)
+)
+
+type InstallRefusalOutputNoProviderTimestamp struct {
+	// The output's object key.
+	ObjectKey string `json:"object_key" url:"object_key"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) GetObjectKey() string {
+	if i == nil {
+		return ""
+	}
+	return i.ObjectKey
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) GetExtraProperties() map[string]interface{} {
+	if i == nil {
+		return nil
+	}
+	return i.extraProperties
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) require(field *big.Int) {
+	if i.explicitFields == nil {
+		i.explicitFields = big.NewInt(0)
+	}
+	i.explicitFields.Or(i.explicitFields, field)
+}
+
+// SetObjectKey sets the ObjectKey field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (i *InstallRefusalOutputNoProviderTimestamp) SetObjectKey(objectKey string) {
+	i.ObjectKey = objectKey
+	i.require(installRefusalOutputNoProviderTimestampFieldObjectKey)
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) UnmarshalJSON(data []byte) error {
+	type unmarshaler InstallRefusalOutputNoProviderTimestamp
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*i = InstallRefusalOutputNoProviderTimestamp(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *i)
+	if err != nil {
+		return err
+	}
+	i.extraProperties = extraProperties
+	i.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) MarshalJSON() ([]byte, error) {
+	type embed InstallRefusalOutputNoProviderTimestamp
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*i),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, i.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (i *InstallRefusalOutputNoProviderTimestamp) String() string {
 	if i == nil {
 		return "<nil>"
 	}
@@ -7379,93 +7940,6 @@ func (i *InstallRefusalOutputTooOld) MarshalJSON() ([]byte, error) {
 }
 
 func (i *InstallRefusalOutputTooOld) String() string {
-	if i == nil {
-		return "<nil>"
-	}
-	if len(i.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(i.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(i); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", i)
-}
-
-// An output's HEAD returned no modification time, so nothing shows that a collection can't
-// have deleted the output.
-var (
-	installRefusalOutputWithoutTimestampFieldObjectKey = big.NewInt(1 << 0)
-)
-
-type InstallRefusalOutputWithoutTimestamp struct {
-	// The output's object key.
-	ObjectKey string `json:"object_key" url:"object_key"`
-
-	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-	explicitFields *big.Int `json:"-" url:"-"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) GetObjectKey() string {
-	if i == nil {
-		return ""
-	}
-	return i.ObjectKey
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) GetExtraProperties() map[string]interface{} {
-	if i == nil {
-		return nil
-	}
-	return i.extraProperties
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) require(field *big.Int) {
-	if i.explicitFields == nil {
-		i.explicitFields = big.NewInt(0)
-	}
-	i.explicitFields.Or(i.explicitFields, field)
-}
-
-// SetObjectKey sets the ObjectKey field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (i *InstallRefusalOutputWithoutTimestamp) SetObjectKey(objectKey string) {
-	i.ObjectKey = objectKey
-	i.require(installRefusalOutputWithoutTimestampFieldObjectKey)
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) UnmarshalJSON(data []byte) error {
-	type unmarshaler InstallRefusalOutputWithoutTimestamp
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*i = InstallRefusalOutputWithoutTimestamp(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *i)
-	if err != nil {
-		return err
-	}
-	i.extraProperties = extraProperties
-	i.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) MarshalJSON() ([]byte, error) {
-	type embed InstallRefusalOutputWithoutTimestamp
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*i),
-	}
-	explicitMarshaler := internal.HandleExplicitFields(marshaler, i.explicitFields)
-	return json.Marshal(explicitMarshaler)
-}
-
-func (i *InstallRefusalOutputWithoutTimestamp) String() string {
 	if i == nil {
 		return "<nil>"
 	}
@@ -7863,10 +8337,11 @@ func (l *ListSnapshotRecordsResponse) String() string {
 // The number of one of a namespace's manifests. Later manifests have higher numbers, and the number can increase when metadata changes, even if no namespace commit is written.
 type ManifestNo = int64
 
-// One reference to a namespace manifest.
+// A reference to one namespace manifest.
 //
-// Durable objects embed this shape under `manifest`. It identifies the
-// manifest and provides the checksum required to verify it.
+// A durable object that refers to a manifest includes this value as its
+// `manifest` member. The value identifies the manifest and includes the
+// checksum that a reader verifies the manifest against.
 //
 // See [control and manifest payloads](https://github.com/loonfs/loonfs/blob/main/docs/specs/format.md#a4-control-and-manifest-payloads).
 var (
@@ -7879,11 +8354,12 @@ var (
 type ManifestRef struct {
 	// The referenced manifest's folded head, a sequence of the owner namespace.
 	HeadSeq CommitSeq `json:"head_seq" url:"head_seq"`
-	// Monotonic logical position of the referenced manifest.
+	// The number of the referenced manifest.
 	ManifestNo ManifestNo `json:"manifest_no" url:"manifest_no"`
-	// Namespace under whose prefix the manifest and its segments live.
+	// The namespace whose prefix stores the manifest and its segments.
 	OwnerNamespaceID NamespaceID `json:"owner_namespace_id" url:"owner_namespace_id"`
-	// Must equal `payload_checksum` in the referenced manifest envelope.
+	// The checksum of the referenced manifest's payload, which equals
+	// `payload_checksum` in that manifest's envelope.
 	PayloadChecksum PayloadChecksum `json:"payload_checksum" url:"payload_checksum"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
@@ -8202,26 +8678,377 @@ func (m MetadataFamilyGroup) Ptr() *MetadataFamilyGroup {
 }
 
 // Whether metadata maintenance left work due for a namespace.
-type MetadataMaintenanceOutcome string
+//
+// A newer server can return an outcome that isn't listed here.
+type MetadataMaintenanceOutcome struct {
+	Kind     string
+	CaughtUp *MetadataMaintenanceOutcomeCaughtUp
+	Due      *MetadataMaintenanceOutcomeDue
+	DueAt    *MetadataMaintenanceOutcomeDueAt
 
-const (
-	MetadataMaintenanceOutcomeCaughtUp MetadataMaintenanceOutcome = "caught_up"
-	MetadataMaintenanceOutcomeDue      MetadataMaintenanceOutcome = "due"
-)
-
-func NewMetadataMaintenanceOutcomeFromString(s string) (MetadataMaintenanceOutcome, error) {
-	switch s {
-	case "caught_up":
-		return MetadataMaintenanceOutcomeCaughtUp, nil
-	case "due":
-		return MetadataMaintenanceOutcomeDue, nil
-	}
-	var t MetadataMaintenanceOutcome
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
+	rawJSON json.RawMessage
 }
 
-func (m MetadataMaintenanceOutcome) Ptr() *MetadataMaintenanceOutcome {
-	return &m
+func (m *MetadataMaintenanceOutcome) GetKind() string {
+	if m == nil {
+		return ""
+	}
+	return m.Kind
+}
+
+func (m *MetadataMaintenanceOutcome) GetCaughtUp() *MetadataMaintenanceOutcomeCaughtUp {
+	if m == nil {
+		return nil
+	}
+	return m.CaughtUp
+}
+
+func (m *MetadataMaintenanceOutcome) GetDue() *MetadataMaintenanceOutcomeDue {
+	if m == nil {
+		return nil
+	}
+	return m.Due
+}
+
+func (m *MetadataMaintenanceOutcome) GetDueAt() *MetadataMaintenanceOutcomeDueAt {
+	if m == nil {
+		return nil
+	}
+	return m.DueAt
+}
+
+func (m *MetadataMaintenanceOutcome) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	m.Kind = unmarshaler.Kind
+	if unmarshaler.Kind == "" {
+		return fmt.Errorf("%T did not include discriminant kind", m)
+	}
+	switch unmarshaler.Kind {
+	case "caught_up":
+		value := new(MetadataMaintenanceOutcomeCaughtUp)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.CaughtUp = value
+	case "due":
+		value := new(MetadataMaintenanceOutcomeDue)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Due = value
+	case "due_at":
+		value := new(MetadataMaintenanceOutcomeDueAt)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.DueAt = value
+	}
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m MetadataMaintenanceOutcome) MarshalJSON() ([]byte, error) {
+	if err := m.validate(); err != nil {
+		return nil, err
+	}
+	if m.CaughtUp != nil {
+		return internal.MarshalJSONWithExtraProperty(m.CaughtUp, "kind", "caught_up")
+	}
+	if m.Due != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Due, "kind", "due")
+	}
+	if m.DueAt != nil {
+		return internal.MarshalJSONWithExtraProperty(m.DueAt, "kind", "due_at")
+	}
+	if len(m.rawJSON) > 0 {
+		return m.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", m)
+}
+
+type MetadataMaintenanceOutcomeVisitor interface {
+	VisitCaughtUp(*MetadataMaintenanceOutcomeCaughtUp) error
+	VisitDue(*MetadataMaintenanceOutcomeDue) error
+	VisitDueAt(*MetadataMaintenanceOutcomeDueAt) error
+}
+
+func (m *MetadataMaintenanceOutcome) Accept(visitor MetadataMaintenanceOutcomeVisitor) error {
+	if m.CaughtUp != nil {
+		return visitor.VisitCaughtUp(m.CaughtUp)
+	}
+	if m.Due != nil {
+		return visitor.VisitDue(m.Due)
+	}
+	if m.DueAt != nil {
+		return visitor.VisitDueAt(m.DueAt)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", m)
+}
+
+func (m *MetadataMaintenanceOutcome) validate() error {
+	if m == nil {
+		return fmt.Errorf("type %T is nil", m)
+	}
+	var fields []string
+	if m.CaughtUp != nil {
+		fields = append(fields, "caught_up")
+	}
+	if m.Due != nil {
+		fields = append(fields, "due")
+	}
+	if m.DueAt != nil {
+		fields = append(fields, "due_at")
+	}
+	if len(fields) == 0 {
+		if m.Kind != "" {
+			if len(m.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", m, m.Kind)
+		}
+		return fmt.Errorf("type %T is empty", m)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", m, fields)
+	}
+	if m.Kind != "" {
+		field := fields[0]
+		if m.Kind != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				m,
+				m.Kind,
+				m,
+			)
+		}
+	}
+	return nil
+}
+
+// Nothing is due now, and nothing can become due without a new commit. On a server whose
+// `writer_builds` setting is off, a compaction unit can still be due.
+type MetadataMaintenanceOutcomeCaughtUp struct {
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MetadataMaintenanceOutcomeCaughtUp) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MetadataMaintenanceOutcomeCaughtUp) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+func (m *MetadataMaintenanceOutcomeCaughtUp) UnmarshalJSON(data []byte) error {
+	type unmarshaler MetadataMaintenanceOutcomeCaughtUp
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MetadataMaintenanceOutcomeCaughtUp(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MetadataMaintenanceOutcomeCaughtUp) MarshalJSON() ([]byte, error) {
+	type embed MetadataMaintenanceOutcomeCaughtUp
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MetadataMaintenanceOutcomeCaughtUp) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// Work is still due now, or the job couldn't tell. Another job continues the work at once.
+type MetadataMaintenanceOutcomeDue struct {
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MetadataMaintenanceOutcomeDue) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MetadataMaintenanceOutcomeDue) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+func (m *MetadataMaintenanceOutcomeDue) UnmarshalJSON(data []byte) error {
+	type unmarshaler MetadataMaintenanceOutcomeDue
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MetadataMaintenanceOutcomeDue(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MetadataMaintenanceOutcomeDue) MarshalJSON() ([]byte, error) {
+	type embed MetadataMaintenanceOutcomeDue
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MetadataMaintenanceOutcomeDue) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// The only work left is a fold of the WAL tail, which becomes due when the tail's oldest
+// commit reaches the fold age at `due_at_ms`.
+var (
+	metadataMaintenanceOutcomeDueAtFieldDueAtMs = big.NewInt(1 << 0)
+)
+
+type MetadataMaintenanceOutcomeDueAt struct {
+	// A Unix time in milliseconds on the server's clock, which is the oldest commit's
+	// `committed_at_ms` plus the fold age.
+	DueAtMs int64 `json:"due_at_ms" url:"due_at_ms"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) GetDueAtMs() int64 {
+	if m == nil {
+		return 0
+	}
+	return m.DueAtMs
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetDueAtMs sets the DueAtMs field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MetadataMaintenanceOutcomeDueAt) SetDueAtMs(dueAtMs int64) {
+	m.DueAtMs = dueAtMs
+	m.require(metadataMaintenanceOutcomeDueAtFieldDueAtMs)
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) UnmarshalJSON(data []byte) error {
+	type unmarshaler MetadataMaintenanceOutcomeDueAt
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MetadataMaintenanceOutcomeDueAt(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) MarshalJSON() ([]byte, error) {
+	type embed MetadataMaintenanceOutcomeDueAt
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MetadataMaintenanceOutcomeDueAt) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
 }
 
 // Selects a metadata row family and its durable lookup ordering.
@@ -8282,7 +9109,7 @@ func (m MetadataRowFamily) Ptr() *MetadataRowFamily {
 // Durable id for one metadata segment.
 type MetadataSegmentID = string
 
-// Reference to one immutable metadata segment in a namespace manifest.
+// A reference to one metadata segment in a namespace manifest.
 //
 // See [control and manifest payloads](https://github.com/loonfs/loonfs/blob/main/docs/specs/format.md#a4-control-and-manifest-payloads).
 var (
@@ -8305,34 +9132,37 @@ type MetadataSegmentRef struct {
 	// in the store's algorithm, so a read of the whole segment can be
 	// checked against it.
 	Checksum *Checksum `json:"checksum" url:"checksum"`
-	// Version of the segment's block layout.
+	// The version of the segment's block layout.
 	Encoding int `json:"encoding" url:"encoding"`
-	// Where the segment's extent filter lives and how to verify it. Present
-	// exactly when `family` is `content_layouts`.
+	// Where the segment's extent filter is and how to verify it. It's
+	// present exactly when `family` is `content_layouts`.
 	ExtentFilterBlock *BlockHandle `json:"extent_filter_block,omitempty" url:"extent_filter_block,omitempty"`
-	// Row schema and lookup ordering encoded in this segment.
+	// The family of the segment's rows, which sets their schema and their
+	// order.
 	Family MetadataRowFamily `json:"family" url:"family"`
-	// Where the segment's bloom filter block lives and how to verify it.
+	// Where the segment's Bloom filter block is and how to verify it.
 	FilterBlock *BlockHandle `json:"filter_block" url:"filter_block"`
-	// The filter block's stored bytes inlined as hex, present when the
-	// filter is small (small delta runs). Point lookups consult it to skip
-	// the segment without any object fetch; `filter_block` still names and
-	// verifies the same bytes, so the inline copy must decode byte-for-byte
-	// identical (same length and CRC32C) or the manifest is corrupt.
+	// The filter block's stored bytes as hex. It's present when the filter
+	// is small, as in a small delta run, so that a point lookup can skip the
+	// segment without a request. `filter_block` describes the same bytes,
+	// and a manifest whose inline copy doesn't have that length and CRC32C
+	// is corrupt.
 	FilterInline *string `json:"filter_inline,omitempty" url:"filter_inline,omitempty"`
-	// Location and verification data for the segment index block.
-	//
-	// Segments have no footer, so readers begin with this handle.
+	// Where the segment's index block is and how to verify it. A segment has
+	// no footer, so a reader starts from this handle.
 	IndexBlock *BlockHandle `json:"index_block" url:"index_block"`
-	// Inclusive greatest durable row key; range planning skips disjoint segments.
+	// The greatest row key in the segment. A read skips a segment whose
+	// keys are all outside the range that it reads.
 	MaxRowKey string `json:"max_row_key" url:"max_row_key"`
-	// Inclusive least durable row key; the segment is corrupt if decoded rows disagree.
+	// The least row key in the segment. A segment whose decoded rows
+	// disagree with this key is corrupt.
 	MinRowKey string `json:"min_row_key" url:"min_row_key"`
-	// Namespace that stores the segment. This may be a fork source.
+	// The namespace that stores the segment, which can be the namespace
+	// that a fork was taken from.
 	OwnerNamespaceID NamespaceID `json:"owner_namespace_id" url:"owner_namespace_id"`
-	// Number of row payloads in the segment, used for validation and planning.
+	// The number of rows in the segment.
 	RowCount int64 `json:"row_count" url:"row_count"`
-	// Immutable segment id used in the durable object key.
+	// The segment's ID, which is part of the segment's object key.
 	SegmentID MetadataSegmentID `json:"segment_id" url:"segment_id"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
@@ -8834,26 +9664,26 @@ func (n *NamespaceDiagnostics) String() string {
 	return fmt.Sprintf("%#v", n)
 }
 
-// The source namespace and sequence that a forked namespace started from.
+// The parent namespace and sequence that a forked namespace started from.
 var (
 	namespaceForkBasisFieldForkPointSeq        = big.NewInt(1 << 0)
 	namespaceForkBasisFieldForkPointSnapshotID = big.NewInt(1 << 1)
-	namespaceForkBasisFieldRebasedFrom         = big.NewInt(1 << 2)
-	namespaceForkBasisFieldSourceNamespaceID   = big.NewInt(1 << 3)
+	namespaceForkBasisFieldParentNamespaceID   = big.NewInt(1 << 2)
+	namespaceForkBasisFieldRebasedFrom         = big.NewInt(1 << 3)
 )
 
 type NamespaceForkBasis struct {
-	// The source namespace's sequence that the fork captured.
+	// The parent namespace's sequence that the fork captured.
 	ForkPointSeq CommitSeq `json:"fork_point_seq" url:"fork_point_seq"`
 	// The fork point snapshot, which keeps this namespace's state at `fork_point_seq` readable.
 	// That state is the source's state at the fork point. A read of this namespace accepts the
 	// ID as `snapshot_id`.
 	ForkPointSnapshotID SnapshotID `json:"fork_point_snapshot_id" url:"fork_point_snapshot_id"`
+	// The namespace that the fork was taken from.
+	ParentNamespaceID NamespaceID `json:"parent_namespace_id" url:"parent_namespace_id"`
 	// The fork whose unmerged commits a rebase replays into this namespace. Only a namespace that
 	// a rebase created has this field.
 	RebasedFrom *NamespaceRebasedFrom `json:"rebased_from,omitempty" url:"rebased_from,omitempty"`
-	// The namespace that the fork was taken from.
-	SourceNamespaceID NamespaceID `json:"source_namespace_id" url:"source_namespace_id"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -8876,18 +9706,18 @@ func (n *NamespaceForkBasis) GetForkPointSnapshotID() SnapshotID {
 	return n.ForkPointSnapshotID
 }
 
+func (n *NamespaceForkBasis) GetParentNamespaceID() NamespaceID {
+	if n == nil {
+		return ""
+	}
+	return n.ParentNamespaceID
+}
+
 func (n *NamespaceForkBasis) GetRebasedFrom() *NamespaceRebasedFrom {
 	if n == nil {
 		return nil
 	}
 	return n.RebasedFrom
-}
-
-func (n *NamespaceForkBasis) GetSourceNamespaceID() NamespaceID {
-	if n == nil {
-		return ""
-	}
-	return n.SourceNamespaceID
 }
 
 func (n *NamespaceForkBasis) GetExtraProperties() map[string]interface{} {
@@ -8918,18 +9748,18 @@ func (n *NamespaceForkBasis) SetForkPointSnapshotID(forkPointSnapshotID Snapshot
 	n.require(namespaceForkBasisFieldForkPointSnapshotID)
 }
 
+// SetParentNamespaceID sets the ParentNamespaceID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceForkBasis) SetParentNamespaceID(parentNamespaceID NamespaceID) {
+	n.ParentNamespaceID = parentNamespaceID
+	n.require(namespaceForkBasisFieldParentNamespaceID)
+}
+
 // SetRebasedFrom sets the RebasedFrom field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
 func (n *NamespaceForkBasis) SetRebasedFrom(rebasedFrom *NamespaceRebasedFrom) {
 	n.RebasedFrom = rebasedFrom
 	n.require(namespaceForkBasisFieldRebasedFrom)
-}
-
-// SetSourceNamespaceID sets the SourceNamespaceID field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (n *NamespaceForkBasis) SetSourceNamespaceID(sourceNamespaceID NamespaceID) {
-	n.SourceNamespaceID = sourceNamespaceID
-	n.require(namespaceForkBasisFieldSourceNamespaceID)
 }
 
 func (n *NamespaceForkBasis) UnmarshalJSON(data []byte) error {
@@ -10531,346 +11361,6 @@ func (p *ProbeStoreResponse) String() string {
 	return fmt.Sprintf("%#v", p)
 }
 
-// The server had no open writer session for the namespace, or another writer fenced the
-// session during the release. A release that finds no open session changes nothing.
-var (
-	releaseWriterSessionOutcomeNotWriterFieldNamespaceID = big.NewInt(1 << 0)
-)
-
-type ReleaseWriterSessionOutcomeNotWriter struct {
-	// The namespace whose writer session the request released.
-	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
-
-	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-	explicitFields *big.Int `json:"-" url:"-"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) GetNamespaceID() NamespaceID {
-	if r == nil {
-		return ""
-	}
-	return r.NamespaceID
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) GetExtraProperties() map[string]interface{} {
-	if r == nil {
-		return nil
-	}
-	return r.extraProperties
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) require(field *big.Int) {
-	if r.explicitFields == nil {
-		r.explicitFields = big.NewInt(0)
-	}
-	r.explicitFields.Or(r.explicitFields, field)
-}
-
-// SetNamespaceID sets the NamespaceID field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReleaseWriterSessionOutcomeNotWriter) SetNamespaceID(namespaceID NamespaceID) {
-	r.NamespaceID = namespaceID
-	r.require(releaseWriterSessionOutcomeNotWriterFieldNamespaceID)
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) UnmarshalJSON(data []byte) error {
-	type unmarshaler ReleaseWriterSessionOutcomeNotWriter
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*r = ReleaseWriterSessionOutcomeNotWriter(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *r)
-	if err != nil {
-		return err
-	}
-	r.extraProperties = extraProperties
-	r.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) MarshalJSON() ([]byte, error) {
-	type embed ReleaseWriterSessionOutcomeNotWriter
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*r),
-	}
-	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
-	return json.Marshal(explicitMarshaler)
-}
-
-func (r *ReleaseWriterSessionOutcomeNotWriter) String() string {
-	if r == nil {
-		return "<nil>"
-	}
-	if len(r.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(r); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", r)
-}
-
-// The server had an open writer session for the namespace and closed it.
-var (
-	releaseWriterSessionOutcomeReleasedFieldDrainedCommits = big.NewInt(1 << 0)
-	releaseWriterSessionOutcomeReleasedFieldNamespaceID    = big.NewInt(1 << 1)
-	releaseWriterSessionOutcomeReleasedFieldTailFolded     = big.NewInt(1 << 2)
-)
-
-type ReleaseWriterSessionOutcomeReleased struct {
-	// The number of commits that the session had admitted and that the release waited for.
-	DrainedCommits int64 `json:"drained_commits" url:"drained_commits"`
-	// The namespace whose writer session the request released.
-	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
-	// Whether the release left the namespace's WAL tail folded, so the next writer replays
-	// no commit of this server. `false` when the release's fold failed, and when the
-	// session had no position or lost its writer epoch, so the release didn't fold. A
-	// session has no position when it hasn't published since it opened, or when it dropped
-	// its position after a put whose outcome is unknown or a failed load. The move is safe
-	// either way, because the next writer's claim fences this server, and that writer
-	// replays the tail that the release left.
-	TailFolded bool `json:"tail_folded" url:"tail_folded"`
-
-	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-	explicitFields *big.Int `json:"-" url:"-"`
-
-	extraProperties map[string]interface{}
-	rawJSON         json.RawMessage
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) GetDrainedCommits() int64 {
-	if r == nil {
-		return 0
-	}
-	return r.DrainedCommits
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) GetNamespaceID() NamespaceID {
-	if r == nil {
-		return ""
-	}
-	return r.NamespaceID
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) GetTailFolded() bool {
-	if r == nil {
-		return false
-	}
-	return r.TailFolded
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) GetExtraProperties() map[string]interface{} {
-	if r == nil {
-		return nil
-	}
-	return r.extraProperties
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) require(field *big.Int) {
-	if r.explicitFields == nil {
-		r.explicitFields = big.NewInt(0)
-	}
-	r.explicitFields.Or(r.explicitFields, field)
-}
-
-// SetDrainedCommits sets the DrainedCommits field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReleaseWriterSessionOutcomeReleased) SetDrainedCommits(drainedCommits int64) {
-	r.DrainedCommits = drainedCommits
-	r.require(releaseWriterSessionOutcomeReleasedFieldDrainedCommits)
-}
-
-// SetNamespaceID sets the NamespaceID field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReleaseWriterSessionOutcomeReleased) SetNamespaceID(namespaceID NamespaceID) {
-	r.NamespaceID = namespaceID
-	r.require(releaseWriterSessionOutcomeReleasedFieldNamespaceID)
-}
-
-// SetTailFolded sets the TailFolded field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReleaseWriterSessionOutcomeReleased) SetTailFolded(tailFolded bool) {
-	r.TailFolded = tailFolded
-	r.require(releaseWriterSessionOutcomeReleasedFieldTailFolded)
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) UnmarshalJSON(data []byte) error {
-	type unmarshaler ReleaseWriterSessionOutcomeReleased
-	var value unmarshaler
-	if err := json.Unmarshal(data, &value); err != nil {
-		return err
-	}
-	*r = ReleaseWriterSessionOutcomeReleased(value)
-	extraProperties, err := internal.ExtractExtraProperties(data, *r)
-	if err != nil {
-		return err
-	}
-	r.extraProperties = extraProperties
-	r.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) MarshalJSON() ([]byte, error) {
-	type embed ReleaseWriterSessionOutcomeReleased
-	var marshaler = struct {
-		embed
-	}{
-		embed: embed(*r),
-	}
-	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
-	return json.Marshal(explicitMarshaler)
-}
-
-func (r *ReleaseWriterSessionOutcomeReleased) String() string {
-	if r == nil {
-		return "<nil>"
-	}
-	if len(r.rawJSON) > 0 {
-		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
-			return value
-		}
-	}
-	if value, err := internal.StringifyJSON(r); err == nil {
-		return value
-	}
-	return fmt.Sprintf("%#v", r)
-}
-
-// The result of releasing the server's writer session of a namespace.
-type ReleaseWriterSessionResponse struct {
-	Outcome   string
-	NotWriter *ReleaseWriterSessionOutcomeNotWriter
-	Released  *ReleaseWriterSessionOutcomeReleased
-
-	rawJSON json.RawMessage
-}
-
-func (r *ReleaseWriterSessionResponse) GetOutcome() string {
-	if r == nil {
-		return ""
-	}
-	return r.Outcome
-}
-
-func (r *ReleaseWriterSessionResponse) GetNotWriter() *ReleaseWriterSessionOutcomeNotWriter {
-	if r == nil {
-		return nil
-	}
-	return r.NotWriter
-}
-
-func (r *ReleaseWriterSessionResponse) GetReleased() *ReleaseWriterSessionOutcomeReleased {
-	if r == nil {
-		return nil
-	}
-	return r.Released
-}
-
-func (r *ReleaseWriterSessionResponse) UnmarshalJSON(data []byte) error {
-	var unmarshaler struct {
-		Outcome string `json:"outcome"`
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	r.Outcome = unmarshaler.Outcome
-	if unmarshaler.Outcome == "" {
-		return fmt.Errorf("%T did not include discriminant outcome", r)
-	}
-	switch unmarshaler.Outcome {
-	case "not_writer":
-		value := new(ReleaseWriterSessionOutcomeNotWriter)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		r.NotWriter = value
-	case "released":
-		value := new(ReleaseWriterSessionOutcomeReleased)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		r.Released = value
-	}
-	r.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (r ReleaseWriterSessionResponse) MarshalJSON() ([]byte, error) {
-	if err := r.validate(); err != nil {
-		return nil, err
-	}
-	if r.NotWriter != nil {
-		return internal.MarshalJSONWithExtraProperty(r.NotWriter, "outcome", "not_writer")
-	}
-	if r.Released != nil {
-		return internal.MarshalJSONWithExtraProperty(r.Released, "outcome", "released")
-	}
-	if len(r.rawJSON) > 0 {
-		return r.rawJSON, nil
-	}
-	return nil, fmt.Errorf("type %T does not define a non-empty union type", r)
-}
-
-type ReleaseWriterSessionResponseVisitor interface {
-	VisitNotWriter(*ReleaseWriterSessionOutcomeNotWriter) error
-	VisitReleased(*ReleaseWriterSessionOutcomeReleased) error
-}
-
-func (r *ReleaseWriterSessionResponse) Accept(visitor ReleaseWriterSessionResponseVisitor) error {
-	if r.NotWriter != nil {
-		return visitor.VisitNotWriter(r.NotWriter)
-	}
-	if r.Released != nil {
-		return visitor.VisitReleased(r.Released)
-	}
-	return fmt.Errorf("type %T does not define a non-empty union type", r)
-}
-
-func (r *ReleaseWriterSessionResponse) validate() error {
-	if r == nil {
-		return fmt.Errorf("type %T is nil", r)
-	}
-	var fields []string
-	if r.NotWriter != nil {
-		fields = append(fields, "not_writer")
-	}
-	if r.Released != nil {
-		fields = append(fields, "released")
-	}
-	if len(fields) == 0 {
-		if r.Outcome != "" {
-			if len(r.rawJSON) > 0 {
-				return nil
-			}
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", r, r.Outcome)
-		}
-		return fmt.Errorf("type %T is empty", r)
-	}
-	if len(fields) > 1 {
-		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", r, fields)
-	}
-	if r.Outcome != "" {
-		field := fields[0]
-		if r.Outcome != field {
-			return fmt.Errorf(
-				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
-				r,
-				r.Outcome,
-				r,
-			)
-		}
-	}
-	return nil
-}
-
 // The candidates that one garbage collection of a namespace inspected but didn't delete,
 // counted by reason.
 var (
@@ -11515,6 +12005,499 @@ func (r *RetentionAdvanceDueOnCommit) String() string {
 	return fmt.Sprintf("%#v", r)
 }
 
+// Where a retention advance moves the floor.
+//
+// The floor never moves down and never passes the folded manifest head. Whatever the target, the
+// advance also treats the time 24 hours (the garbage collection grace window) before its clock as
+// a cutoff, so the floor stops at or below the last commit made at or before that time, found by
+// the same walk as a `cutoff` target. A target at or below the current floor leaves the floor
+// where it is.
+type RetentionTarget struct {
+	Kind   string
+	Cutoff *RetentionTargetCutoff
+	Head   *RetentionTargetHead
+	Seq    *RetentionTargetSeq
+	Window *RetentionTargetWindow
+
+	rawJSON json.RawMessage
+}
+
+func (r *RetentionTarget) GetKind() string {
+	if r == nil {
+		return ""
+	}
+	return r.Kind
+}
+
+func (r *RetentionTarget) GetCutoff() *RetentionTargetCutoff {
+	if r == nil {
+		return nil
+	}
+	return r.Cutoff
+}
+
+func (r *RetentionTarget) GetHead() *RetentionTargetHead {
+	if r == nil {
+		return nil
+	}
+	return r.Head
+}
+
+func (r *RetentionTarget) GetSeq() *RetentionTargetSeq {
+	if r == nil {
+		return nil
+	}
+	return r.Seq
+}
+
+func (r *RetentionTarget) GetWindow() *RetentionTargetWindow {
+	if r == nil {
+		return nil
+	}
+	return r.Window
+}
+
+func (r *RetentionTarget) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	r.Kind = unmarshaler.Kind
+	if unmarshaler.Kind == "" {
+		return fmt.Errorf("%T did not include discriminant kind", r)
+	}
+	switch unmarshaler.Kind {
+	case "cutoff":
+		value := new(RetentionTargetCutoff)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		r.Cutoff = value
+	case "head":
+		value := new(RetentionTargetHead)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		r.Head = value
+	case "seq":
+		value := new(RetentionTargetSeq)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		r.Seq = value
+	case "window":
+		value := new(RetentionTargetWindow)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		r.Window = value
+	}
+	r.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (r RetentionTarget) MarshalJSON() ([]byte, error) {
+	if err := r.validate(); err != nil {
+		return nil, err
+	}
+	if r.Cutoff != nil {
+		return internal.MarshalJSONWithExtraProperty(r.Cutoff, "kind", "cutoff")
+	}
+	if r.Head != nil {
+		return internal.MarshalJSONWithExtraProperty(r.Head, "kind", "head")
+	}
+	if r.Seq != nil {
+		return internal.MarshalJSONWithExtraProperty(r.Seq, "kind", "seq")
+	}
+	if r.Window != nil {
+		return internal.MarshalJSONWithExtraProperty(r.Window, "kind", "window")
+	}
+	if len(r.rawJSON) > 0 {
+		return r.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", r)
+}
+
+type RetentionTargetVisitor interface {
+	VisitCutoff(*RetentionTargetCutoff) error
+	VisitHead(*RetentionTargetHead) error
+	VisitSeq(*RetentionTargetSeq) error
+	VisitWindow(*RetentionTargetWindow) error
+}
+
+func (r *RetentionTarget) Accept(visitor RetentionTargetVisitor) error {
+	if r.Cutoff != nil {
+		return visitor.VisitCutoff(r.Cutoff)
+	}
+	if r.Head != nil {
+		return visitor.VisitHead(r.Head)
+	}
+	if r.Seq != nil {
+		return visitor.VisitSeq(r.Seq)
+	}
+	if r.Window != nil {
+		return visitor.VisitWindow(r.Window)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", r)
+}
+
+func (r *RetentionTarget) validate() error {
+	if r == nil {
+		return fmt.Errorf("type %T is nil", r)
+	}
+	var fields []string
+	if r.Cutoff != nil {
+		fields = append(fields, "cutoff")
+	}
+	if r.Head != nil {
+		fields = append(fields, "head")
+	}
+	if r.Seq != nil {
+		fields = append(fields, "seq")
+	}
+	if r.Window != nil {
+		fields = append(fields, "window")
+	}
+	if len(fields) == 0 {
+		if r.Kind != "" {
+			if len(r.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", r, r.Kind)
+		}
+		return fmt.Errorf("type %T is empty", r)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", r, fields)
+	}
+	if r.Kind != "" {
+		field := fields[0]
+		if r.Kind != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				r,
+				r.Kind,
+				r,
+			)
+		}
+	}
+	return nil
+}
+
+// The last commit made at or before a time.
+//
+// Commit times come from writers' clocks and need not increase with sequence, so the advance
+// reads commits upward from the floor and stops at the first one made after the cutoff.
+var (
+	retentionTargetCutoffFieldCutoffAtMs = big.NewInt(1 << 0)
+)
+
+type RetentionTargetCutoff struct {
+	// A Unix time in milliseconds.
+	CutoffAtMs int64 `json:"cutoff_at_ms" url:"cutoff_at_ms"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (r *RetentionTargetCutoff) GetCutoffAtMs() int64 {
+	if r == nil {
+		return 0
+	}
+	return r.CutoffAtMs
+}
+
+func (r *RetentionTargetCutoff) GetExtraProperties() map[string]interface{} {
+	if r == nil {
+		return nil
+	}
+	return r.extraProperties
+}
+
+func (r *RetentionTargetCutoff) require(field *big.Int) {
+	if r.explicitFields == nil {
+		r.explicitFields = big.NewInt(0)
+	}
+	r.explicitFields.Or(r.explicitFields, field)
+}
+
+// SetCutoffAtMs sets the CutoffAtMs field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (r *RetentionTargetCutoff) SetCutoffAtMs(cutoffAtMs int64) {
+	r.CutoffAtMs = cutoffAtMs
+	r.require(retentionTargetCutoffFieldCutoffAtMs)
+}
+
+func (r *RetentionTargetCutoff) UnmarshalJSON(data []byte) error {
+	type unmarshaler RetentionTargetCutoff
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*r = RetentionTargetCutoff(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *r)
+	if err != nil {
+		return err
+	}
+	r.extraProperties = extraProperties
+	r.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (r *RetentionTargetCutoff) MarshalJSON() ([]byte, error) {
+	type embed RetentionTargetCutoff
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*r),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (r *RetentionTargetCutoff) String() string {
+	if r == nil {
+		return "<nil>"
+	}
+	if len(r.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(r); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", r)
+}
+
+// The folded manifest head.
+type RetentionTargetHead struct {
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (r *RetentionTargetHead) GetExtraProperties() map[string]interface{} {
+	if r == nil {
+		return nil
+	}
+	return r.extraProperties
+}
+
+func (r *RetentionTargetHead) require(field *big.Int) {
+	if r.explicitFields == nil {
+		r.explicitFields = big.NewInt(0)
+	}
+	r.explicitFields.Or(r.explicitFields, field)
+}
+
+func (r *RetentionTargetHead) UnmarshalJSON(data []byte) error {
+	type unmarshaler RetentionTargetHead
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*r = RetentionTargetHead(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *r)
+	if err != nil {
+		return err
+	}
+	r.extraProperties = extraProperties
+	r.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (r *RetentionTargetHead) MarshalJSON() ([]byte, error) {
+	type embed RetentionTargetHead
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*r),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (r *RetentionTargetHead) String() string {
+	if r == nil {
+		return "<nil>"
+	}
+	if len(r.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(r); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", r)
+}
+
+// A sequence.
+var (
+	retentionTargetSeqFieldToSeq = big.NewInt(1 << 0)
+)
+
+type RetentionTargetSeq struct {
+	// The sequence to advance the floor to. If the folded manifest head is lower, the floor
+	// advances to the head instead.
+	ToSeq CommitSeq `json:"to_seq" url:"to_seq"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (r *RetentionTargetSeq) GetToSeq() CommitSeq {
+	if r == nil {
+		return 0
+	}
+	return r.ToSeq
+}
+
+func (r *RetentionTargetSeq) GetExtraProperties() map[string]interface{} {
+	if r == nil {
+		return nil
+	}
+	return r.extraProperties
+}
+
+func (r *RetentionTargetSeq) require(field *big.Int) {
+	if r.explicitFields == nil {
+		r.explicitFields = big.NewInt(0)
+	}
+	r.explicitFields.Or(r.explicitFields, field)
+}
+
+// SetToSeq sets the ToSeq field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (r *RetentionTargetSeq) SetToSeq(toSeq CommitSeq) {
+	r.ToSeq = toSeq
+	r.require(retentionTargetSeqFieldToSeq)
+}
+
+func (r *RetentionTargetSeq) UnmarshalJSON(data []byte) error {
+	type unmarshaler RetentionTargetSeq
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*r = RetentionTargetSeq(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *r)
+	if err != nil {
+		return err
+	}
+	r.extraProperties = extraProperties
+	r.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (r *RetentionTargetSeq) MarshalJSON() ([]byte, error) {
+	type embed RetentionTargetSeq
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*r),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (r *RetentionTargetSeq) String() string {
+	if r == nil {
+		return "<nil>"
+	}
+	if len(r.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(r); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", r)
+}
+
+// The last commit made at or before the server's current time minus the namespace's
+// retention window. When the namespace has no window, the floor stays where it is.
+//
+// The advance reads the namespace's window from the manifest that it plans from, so a host
+// that advances floors on a schedule needs no extra request to read each namespace's window.
+type RetentionTargetWindow struct {
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (r *RetentionTargetWindow) GetExtraProperties() map[string]interface{} {
+	if r == nil {
+		return nil
+	}
+	return r.extraProperties
+}
+
+func (r *RetentionTargetWindow) require(field *big.Int) {
+	if r.explicitFields == nil {
+		r.explicitFields = big.NewInt(0)
+	}
+	r.explicitFields.Or(r.explicitFields, field)
+}
+
+func (r *RetentionTargetWindow) UnmarshalJSON(data []byte) error {
+	type unmarshaler RetentionTargetWindow
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*r = RetentionTargetWindow(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *r)
+	if err != nil {
+		return err
+	}
+	r.extraProperties = extraProperties
+	r.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (r *RetentionTargetWindow) MarshalJSON() ([]byte, error) {
+	type embed RetentionTargetWindow
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*r),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, r.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (r *RetentionTargetWindow) String() string {
+	if r == nil {
+		return "<nil>"
+	}
+	if len(r.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(r.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(r); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", r)
+}
+
 // The number of one revision of a file's content. It increases with every new revision of the file, whether from a put, an append, a replacing copy, or a restore.
 type RevisionNo = int64
 
@@ -11963,26 +12946,12 @@ func (r *RunMaintenanceJobRequestMetadata) String() string {
 //
 // The floor doesn't pass a commit that's less than 24 hours old.
 var (
-	runMaintenanceJobRequestRetentionFieldCutoffAtMs = big.NewInt(1 << 0)
-	runMaintenanceJobRequestRetentionFieldToSeq      = big.NewInt(1 << 1)
-	runMaintenanceJobRequestRetentionFieldWindow     = big.NewInt(1 << 2)
+	runMaintenanceJobRequestRetentionFieldTarget = big.NewInt(1 << 0)
 )
 
 type RunMaintenanceJobRequestRetention struct {
-	// A Unix time in milliseconds. The floor advances to the last commit made at or before this
-	// time. LoonFS reads commits upward from the floor, and the first commit made after this time
-	// ends the advance. This field can't be combined with `to_seq` or `window`.
-	CutoffAtMs *int64 `json:"cutoff_at_ms,omitempty" url:"cutoff_at_ms,omitempty"`
-	// The sequence to advance the floor to. If the folded manifest head is lower, the floor
-	// advances to the head instead. This field can't be combined with `cutoff_at_ms` or
-	// `window`.
-	ToSeq *CommitSeq `json:"to_seq,omitempty" url:"to_seq,omitempty"`
-	// Whether the floor advances under the namespace's own retention window, to the last commit
-	// made at or before the server's current time minus the window, as `cutoff_at_ms` would for
-	// that time. The job reads the window from the manifest that it plans from, and a namespace
-	// without a window keeps its floor. This field can't be combined with `to_seq` or
-	// `cutoff_at_ms`.
-	Window *bool `json:"window,omitempty" url:"window,omitempty"`
+	// Where the floor advances to. Without it, the floor advances to the folded manifest head.
+	Target *RetentionTarget `json:"target,omitempty" url:"target,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -11991,25 +12960,11 @@ type RunMaintenanceJobRequestRetention struct {
 	rawJSON         json.RawMessage
 }
 
-func (r *RunMaintenanceJobRequestRetention) GetCutoffAtMs() *int64 {
+func (r *RunMaintenanceJobRequestRetention) GetTarget() *RetentionTarget {
 	if r == nil {
 		return nil
 	}
-	return r.CutoffAtMs
-}
-
-func (r *RunMaintenanceJobRequestRetention) GetToSeq() *CommitSeq {
-	if r == nil {
-		return nil
-	}
-	return r.ToSeq
-}
-
-func (r *RunMaintenanceJobRequestRetention) GetWindow() *bool {
-	if r == nil {
-		return nil
-	}
-	return r.Window
+	return r.Target
 }
 
 func (r *RunMaintenanceJobRequestRetention) GetExtraProperties() map[string]interface{} {
@@ -12026,25 +12981,11 @@ func (r *RunMaintenanceJobRequestRetention) require(field *big.Int) {
 	r.explicitFields.Or(r.explicitFields, field)
 }
 
-// SetCutoffAtMs sets the CutoffAtMs field and marks it as non-optional;
+// SetTarget sets the Target field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (r *RunMaintenanceJobRequestRetention) SetCutoffAtMs(cutoffAtMs *int64) {
-	r.CutoffAtMs = cutoffAtMs
-	r.require(runMaintenanceJobRequestRetentionFieldCutoffAtMs)
-}
-
-// SetToSeq sets the ToSeq field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *RunMaintenanceJobRequestRetention) SetToSeq(toSeq *CommitSeq) {
-	r.ToSeq = toSeq
-	r.require(runMaintenanceJobRequestRetentionFieldToSeq)
-}
-
-// SetWindow sets the Window field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *RunMaintenanceJobRequestRetention) SetWindow(window *bool) {
-	r.Window = window
-	r.require(runMaintenanceJobRequestRetentionFieldWindow)
+func (r *RunMaintenanceJobRequestRetention) SetTarget(target *RetentionTarget) {
+	r.Target = target
+	r.require(runMaintenanceJobRequestRetentionFieldTarget)
 }
 
 func (r *RunMaintenanceJobRequestRetention) UnmarshalJSON(data []byte) error {
@@ -12679,9 +13620,8 @@ func (r *RunMaintenanceJobResponseInstall) String() string {
 var (
 	runMaintenanceJobResponseMetadataFieldCompactionUnits = big.NewInt(1 << 0)
 	runMaintenanceJobResponseMetadataFieldNamespaceID     = big.NewInt(1 << 1)
-	runMaintenanceJobResponseMetadataFieldNextDueAtMs     = big.NewInt(1 << 2)
-	runMaintenanceJobResponseMetadataFieldOutcome         = big.NewInt(1 << 3)
-	runMaintenanceJobResponseMetadataFieldSkipped         = big.NewInt(1 << 4)
+	runMaintenanceJobResponseMetadataFieldOutcome         = big.NewInt(1 << 2)
+	runMaintenanceJobResponseMetadataFieldSkipped         = big.NewInt(1 << 3)
 )
 
 type RunMaintenanceJobResponseMetadata struct {
@@ -12689,14 +13629,8 @@ type RunMaintenanceJobResponseMetadata struct {
 	CompactionUnits int64 `json:"compaction_units" url:"compaction_units"`
 	// The namespace that this job maintained.
 	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
-	// The time at which the WAL tail's oldest commit reaches the fold age, in Unix milliseconds
-	// on the server's clock (the commit's `committed_at_ms` plus the fold age), when the outcome
-	// is `due` only because the tail waits for that age. It's absent when the outcome is
-	// `caught_up`, because nothing becomes due without a new commit, and when other work is due
-	// now.
-	NextDueAtMs *int64 `json:"next_due_at_ms,omitempty" url:"next_due_at_ms,omitempty"`
 	// Whether work is still due when the job returns.
-	Outcome MetadataMaintenanceOutcome `json:"outcome" url:"outcome"`
+	Outcome *MetadataMaintenanceOutcome `json:"outcome" url:"outcome"`
 	// The work that this job skipped at a limit, by reason. Empty when the job skipped nothing.
 	Skipped []MetadataSkippedWork `json:"skipped,omitempty" url:"skipped,omitempty"`
 
@@ -12721,16 +13655,9 @@ func (r *RunMaintenanceJobResponseMetadata) GetNamespaceID() NamespaceID {
 	return r.NamespaceID
 }
 
-func (r *RunMaintenanceJobResponseMetadata) GetNextDueAtMs() *int64 {
+func (r *RunMaintenanceJobResponseMetadata) GetOutcome() *MetadataMaintenanceOutcome {
 	if r == nil {
 		return nil
-	}
-	return r.NextDueAtMs
-}
-
-func (r *RunMaintenanceJobResponseMetadata) GetOutcome() MetadataMaintenanceOutcome {
-	if r == nil {
-		return ""
 	}
 	return r.Outcome
 }
@@ -12770,16 +13697,9 @@ func (r *RunMaintenanceJobResponseMetadata) SetNamespaceID(namespaceID Namespace
 	r.require(runMaintenanceJobResponseMetadataFieldNamespaceID)
 }
 
-// SetNextDueAtMs sets the NextDueAtMs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (r *RunMaintenanceJobResponseMetadata) SetNextDueAtMs(nextDueAtMs *int64) {
-	r.NextDueAtMs = nextDueAtMs
-	r.require(runMaintenanceJobResponseMetadataFieldNextDueAtMs)
-}
-
 // SetOutcome sets the Outcome field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (r *RunMaintenanceJobResponseMetadata) SetOutcome(outcome MetadataMaintenanceOutcome) {
+func (r *RunMaintenanceJobResponseMetadata) SetOutcome(outcome *MetadataMaintenanceOutcome) {
 	r.Outcome = outcome
 	r.require(runMaintenanceJobResponseMetadataFieldOutcome)
 }
@@ -12850,10 +13770,10 @@ type RunMaintenanceJobResponseRetention struct {
 	// that such an advance can move the floor now. It's absent when the namespace has no window,
 	// and when no such advance can move the floor before a commit that the job didn't read is
 	// folded, such as a later commit. The job to send at that time, or at once for a time that
-	// isn't in the future, is a `retention` job with `window`. A job with no target or with a
+	// isn't in the future, is a `retention` job with a `window` target. A job with no target or with a
 	// fixed `to_seq` is wrong at that time, because a job with no target advances as far as the
 	// grace window allows, past commits that the window keeps, and a fixed `to_seq` can report a
-	// time that isn't in the future on every call. When a job with `window` moves nothing and the time still isn't
+	// time that isn't in the future on every call. When a job with a `window` target moves nothing and the time still isn't
 	// in the future, the commit above the floor is in the WAL tail, and a `metadata` job folds it
 	// first.
 	NextDueAtMs *int64 `json:"next_due_at_ms,omitempty" url:"next_due_at_ms,omitempty"`
@@ -13523,6 +14443,29 @@ func (r *RunPoolMaintenanceJobResponseGc) String() string {
 		return value
 	}
 	return fmt.Sprintf("%#v", r)
+}
+
+// Identifies the compaction tier that contains a metadata run.
+type RunTier string
+
+const (
+	RunTierDelta RunTier = "delta"
+	RunTierBase  RunTier = "base"
+)
+
+func NewRunTierFromString(s string) (RunTier, error) {
+	switch s {
+	case "delta":
+		return RunTierDelta, nil
+	case "base":
+		return RunTierBase, nil
+	}
+	var t RunTier
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (r RunTier) Ptr() *RunTier {
+	return &r
 }
 
 // The JSON body that LoonFS APIs return with an HTTP error status.
@@ -14639,12 +15582,12 @@ func (s *StoreProbeCheckUnsupported) String() string {
 // The counter that LoonFS uses to reject writes from an older writer.
 type WriterEpoch = int64
 
-// The label of a writer, which a manifest's writer block records when the
+// The ID of a writer, which a manifest's writer block records when the
 // writer claims a namespace.
 //
-// A host that builds its writer ID with `WriterId::generate` adds an ID
-// that it generates at start, such as `srv_3s0drmj8em84yb4mnetqkz2j0x`,
-// to a label, so each run of the host has its own writer ID. An embedded
-// caller can supply the whole writer ID instead, and then two runs can
-// use the same writer ID.
+// A server adds an ID that it generates at start, such as
+// `srv_3s0drmj8em84yb4mnetqkz2j0x`, to a label that its operator sets,
+// so each run of the server has its own writer ID. An embedded caller
+// can supply the whole writer ID instead, and then two runs can use the
+// same writer ID.
 type WriterID = string

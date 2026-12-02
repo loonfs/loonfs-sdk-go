@@ -123,42 +123,233 @@ func (l *ListDiffRequest) SetConsistency(consistency *Consistency) {
 
 // One inode whose visible state at the end of a diff differs from its state at the start.
 //
-// `kind` says how the state differs, and which other fields are present depends on it. Each
-// revision field reports the value at `to_seq`.
+// `kind` says how the state differs, and each kind has its own fields. A newer server can return
+// a kind that isn't listed here, and clients should skip an entry whose kind they don't
+// recognize.
+type DiffEntry struct {
+	Kind     string
+	Changed  *DiffEntryChanged
+	Created  *DiffEntryCreated
+	Deleted  *DiffEntryDeleted
+	Moved    *DiffEntryMoved
+	Restored *DiffEntryRestored
+
+	rawJSON json.RawMessage
+}
+
+func (d *DiffEntry) GetKind() string {
+	if d == nil {
+		return ""
+	}
+	return d.Kind
+}
+
+func (d *DiffEntry) GetChanged() *DiffEntryChanged {
+	if d == nil {
+		return nil
+	}
+	return d.Changed
+}
+
+func (d *DiffEntry) GetCreated() *DiffEntryCreated {
+	if d == nil {
+		return nil
+	}
+	return d.Created
+}
+
+func (d *DiffEntry) GetDeleted() *DiffEntryDeleted {
+	if d == nil {
+		return nil
+	}
+	return d.Deleted
+}
+
+func (d *DiffEntry) GetMoved() *DiffEntryMoved {
+	if d == nil {
+		return nil
+	}
+	return d.Moved
+}
+
+func (d *DiffEntry) GetRestored() *DiffEntryRestored {
+	if d == nil {
+		return nil
+	}
+	return d.Restored
+}
+
+func (d *DiffEntry) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	d.Kind = unmarshaler.Kind
+	if unmarshaler.Kind == "" {
+		return fmt.Errorf("%T did not include discriminant kind", d)
+	}
+	switch unmarshaler.Kind {
+	case "changed":
+		value := new(DiffEntryChanged)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		d.Changed = value
+	case "created":
+		value := new(DiffEntryCreated)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		d.Created = value
+	case "deleted":
+		value := new(DiffEntryDeleted)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		d.Deleted = value
+	case "moved":
+		value := new(DiffEntryMoved)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		d.Moved = value
+	case "restored":
+		value := new(DiffEntryRestored)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		d.Restored = value
+	}
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d DiffEntry) MarshalJSON() ([]byte, error) {
+	if err := d.validate(); err != nil {
+		return nil, err
+	}
+	if d.Changed != nil {
+		return internal.MarshalJSONWithExtraProperty(d.Changed, "kind", "changed")
+	}
+	if d.Created != nil {
+		return internal.MarshalJSONWithExtraProperty(d.Created, "kind", "created")
+	}
+	if d.Deleted != nil {
+		return internal.MarshalJSONWithExtraProperty(d.Deleted, "kind", "deleted")
+	}
+	if d.Moved != nil {
+		return internal.MarshalJSONWithExtraProperty(d.Moved, "kind", "moved")
+	}
+	if d.Restored != nil {
+		return internal.MarshalJSONWithExtraProperty(d.Restored, "kind", "restored")
+	}
+	if len(d.rawJSON) > 0 {
+		return d.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", d)
+}
+
+type DiffEntryVisitor interface {
+	VisitChanged(*DiffEntryChanged) error
+	VisitCreated(*DiffEntryCreated) error
+	VisitDeleted(*DiffEntryDeleted) error
+	VisitMoved(*DiffEntryMoved) error
+	VisitRestored(*DiffEntryRestored) error
+}
+
+func (d *DiffEntry) Accept(visitor DiffEntryVisitor) error {
+	if d.Changed != nil {
+		return visitor.VisitChanged(d.Changed)
+	}
+	if d.Created != nil {
+		return visitor.VisitCreated(d.Created)
+	}
+	if d.Deleted != nil {
+		return visitor.VisitDeleted(d.Deleted)
+	}
+	if d.Moved != nil {
+		return visitor.VisitMoved(d.Moved)
+	}
+	if d.Restored != nil {
+		return visitor.VisitRestored(d.Restored)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", d)
+}
+
+func (d *DiffEntry) validate() error {
+	if d == nil {
+		return fmt.Errorf("type %T is nil", d)
+	}
+	var fields []string
+	if d.Changed != nil {
+		fields = append(fields, "changed")
+	}
+	if d.Created != nil {
+		fields = append(fields, "created")
+	}
+	if d.Deleted != nil {
+		fields = append(fields, "deleted")
+	}
+	if d.Moved != nil {
+		fields = append(fields, "moved")
+	}
+	if d.Restored != nil {
+		fields = append(fields, "restored")
+	}
+	if len(fields) == 0 {
+		if d.Kind != "" {
+			if len(d.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", d, d.Kind)
+		}
+		return fmt.Errorf("type %T is empty", d)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", d, fields)
+	}
+	if d.Kind != "" {
+		field := fields[0]
+		if d.Kind != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				d,
+				d.Kind,
+				d,
+			)
+		}
+	}
+	return nil
+}
+
+// The inode is visible at both sequences under the same parent and name, with a different
+// content, attribute, or access revision.
 var (
-	diffEntryFieldAccessRevisionNo     = big.NewInt(1 << 0)
-	diffEntryFieldAttributesRevisionNo = big.NewInt(1 << 1)
-	diffEntryFieldBindingVersion       = big.NewInt(1 << 2)
-	diffEntryFieldInodeID              = big.NewInt(1 << 3)
-	diffEntryFieldInodeKind            = big.NewInt(1 << 4)
-	diffEntryFieldKind                 = big.NewInt(1 << 5)
-	diffEntryFieldPath                 = big.NewInt(1 << 6)
-	diffEntryFieldPreviousPath         = big.NewInt(1 << 7)
-	diffEntryFieldRevisionNo           = big.NewInt(1 << 8)
+	diffEntryChangedFieldAccessRevisionNo     = big.NewInt(1 << 0)
+	diffEntryChangedFieldAttributesRevisionNo = big.NewInt(1 << 1)
+	diffEntryChangedFieldBindingVersion       = big.NewInt(1 << 2)
+	diffEntryChangedFieldInodeID              = big.NewInt(1 << 3)
+	diffEntryChangedFieldInodeKind            = big.NewInt(1 << 4)
+	diffEntryChangedFieldPath                 = big.NewInt(1 << 5)
+	diffEntryChangedFieldRevisionNo           = big.NewInt(1 << 6)
 )
 
-type DiffEntry struct {
-	// The inode's access revision at `to_seq`, on a `changed` or `moved` entry whose access
-	// revision differs between the two sequences.
+type DiffEntryChanged struct {
+	// The inode's access revision at `to_seq`, when it differs between the two sequences.
 	AccessRevisionNo *AccessRevisionNo `json:"access_revision_no,omitempty" url:"access_revision_no,omitempty"`
-	// The inode's attribute revision at `to_seq`, on a `changed` or `moved` entry whose
-	// attribute revision differs between the two sequences.
+	// The inode's attribute revision at `to_seq`, when it differs between the two sequences.
 	AttributesRevisionNo *AttributesRevisionNo `json:"attributes_revision_no,omitempty" url:"attributes_revision_no,omitempty"`
-	// The opaque ID of the inode's binding at `to_seq`. It's absent for `deleted` and for the
-	// namespace root.
+	// The opaque ID of the inode's binding at `to_seq`. It's absent for the namespace root.
 	BindingVersion *BindingVersion `json:"binding_version,omitempty" url:"binding_version,omitempty"`
 	// The inode whose state differs.
 	InodeID InodeID `json:"inode_id" url:"inode_id"`
 	// Whether the inode is a file or a directory. A newer server can return another kind.
 	InodeKind InodeKind `json:"inode_kind" url:"inode_kind"`
-	// How the inode's state at `to_seq` differs from its state at `from_seq`.
-	Kind DiffEntryKind `json:"kind" url:"kind"`
-	// The inode's path at `to_seq`. It's absent for `deleted`.
-	Path *AbsolutePath `json:"path,omitempty" url:"path,omitempty"`
-	// The inode's path at `from_seq`. It's present for `moved` and `deleted`.
-	PreviousPath *AbsolutePath `json:"previous_path,omitempty" url:"previous_path,omitempty"`
-	// The file's revision at `to_seq`. A `created` or `restored` file has it, and a `changed` or
-	// `moved` file has it when its revision differs between the two sequences.
+	// The inode's path at `to_seq`.
+	Path AbsolutePath `json:"path" url:"path"`
+	// The file's revision at `to_seq`, when it differs between the two sequences.
 	RevisionNo *RevisionNo `json:"revision_no,omitempty" url:"revision_no,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
@@ -168,77 +359,63 @@ type DiffEntry struct {
 	rawJSON         json.RawMessage
 }
 
-func (d *DiffEntry) GetAccessRevisionNo() *AccessRevisionNo {
+func (d *DiffEntryChanged) GetAccessRevisionNo() *AccessRevisionNo {
 	if d == nil {
 		return nil
 	}
 	return d.AccessRevisionNo
 }
 
-func (d *DiffEntry) GetAttributesRevisionNo() *AttributesRevisionNo {
+func (d *DiffEntryChanged) GetAttributesRevisionNo() *AttributesRevisionNo {
 	if d == nil {
 		return nil
 	}
 	return d.AttributesRevisionNo
 }
 
-func (d *DiffEntry) GetBindingVersion() *BindingVersion {
+func (d *DiffEntryChanged) GetBindingVersion() *BindingVersion {
 	if d == nil {
 		return nil
 	}
 	return d.BindingVersion
 }
 
-func (d *DiffEntry) GetInodeID() InodeID {
+func (d *DiffEntryChanged) GetInodeID() InodeID {
 	if d == nil {
 		return ""
 	}
 	return d.InodeID
 }
 
-func (d *DiffEntry) GetInodeKind() InodeKind {
+func (d *DiffEntryChanged) GetInodeKind() InodeKind {
 	if d == nil {
 		return ""
 	}
 	return d.InodeKind
 }
 
-func (d *DiffEntry) GetKind() DiffEntryKind {
+func (d *DiffEntryChanged) GetPath() AbsolutePath {
 	if d == nil {
 		return ""
-	}
-	return d.Kind
-}
-
-func (d *DiffEntry) GetPath() *AbsolutePath {
-	if d == nil {
-		return nil
 	}
 	return d.Path
 }
 
-func (d *DiffEntry) GetPreviousPath() *AbsolutePath {
-	if d == nil {
-		return nil
-	}
-	return d.PreviousPath
-}
-
-func (d *DiffEntry) GetRevisionNo() *RevisionNo {
+func (d *DiffEntryChanged) GetRevisionNo() *RevisionNo {
 	if d == nil {
 		return nil
 	}
 	return d.RevisionNo
 }
 
-func (d *DiffEntry) GetExtraProperties() map[string]interface{} {
+func (d *DiffEntryChanged) GetExtraProperties() map[string]interface{} {
 	if d == nil {
 		return nil
 	}
 	return d.extraProperties
 }
 
-func (d *DiffEntry) require(field *big.Int) {
+func (d *DiffEntryChanged) require(field *big.Int) {
 	if d.explicitFields == nil {
 		d.explicitFields = big.NewInt(0)
 	}
@@ -247,74 +424,60 @@ func (d *DiffEntry) require(field *big.Int) {
 
 // SetAccessRevisionNo sets the AccessRevisionNo field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetAccessRevisionNo(accessRevisionNo *AccessRevisionNo) {
+func (d *DiffEntryChanged) SetAccessRevisionNo(accessRevisionNo *AccessRevisionNo) {
 	d.AccessRevisionNo = accessRevisionNo
-	d.require(diffEntryFieldAccessRevisionNo)
+	d.require(diffEntryChangedFieldAccessRevisionNo)
 }
 
 // SetAttributesRevisionNo sets the AttributesRevisionNo field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetAttributesRevisionNo(attributesRevisionNo *AttributesRevisionNo) {
+func (d *DiffEntryChanged) SetAttributesRevisionNo(attributesRevisionNo *AttributesRevisionNo) {
 	d.AttributesRevisionNo = attributesRevisionNo
-	d.require(diffEntryFieldAttributesRevisionNo)
+	d.require(diffEntryChangedFieldAttributesRevisionNo)
 }
 
 // SetBindingVersion sets the BindingVersion field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetBindingVersion(bindingVersion *BindingVersion) {
+func (d *DiffEntryChanged) SetBindingVersion(bindingVersion *BindingVersion) {
 	d.BindingVersion = bindingVersion
-	d.require(diffEntryFieldBindingVersion)
+	d.require(diffEntryChangedFieldBindingVersion)
 }
 
 // SetInodeID sets the InodeID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetInodeID(inodeID InodeID) {
+func (d *DiffEntryChanged) SetInodeID(inodeID InodeID) {
 	d.InodeID = inodeID
-	d.require(diffEntryFieldInodeID)
+	d.require(diffEntryChangedFieldInodeID)
 }
 
 // SetInodeKind sets the InodeKind field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetInodeKind(inodeKind InodeKind) {
+func (d *DiffEntryChanged) SetInodeKind(inodeKind InodeKind) {
 	d.InodeKind = inodeKind
-	d.require(diffEntryFieldInodeKind)
-}
-
-// SetKind sets the Kind field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetKind(kind DiffEntryKind) {
-	d.Kind = kind
-	d.require(diffEntryFieldKind)
+	d.require(diffEntryChangedFieldInodeKind)
 }
 
 // SetPath sets the Path field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetPath(path *AbsolutePath) {
+func (d *DiffEntryChanged) SetPath(path AbsolutePath) {
 	d.Path = path
-	d.require(diffEntryFieldPath)
-}
-
-// SetPreviousPath sets the PreviousPath field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetPreviousPath(previousPath *AbsolutePath) {
-	d.PreviousPath = previousPath
-	d.require(diffEntryFieldPreviousPath)
+	d.require(diffEntryChangedFieldPath)
 }
 
 // SetRevisionNo sets the RevisionNo field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (d *DiffEntry) SetRevisionNo(revisionNo *RevisionNo) {
+func (d *DiffEntryChanged) SetRevisionNo(revisionNo *RevisionNo) {
 	d.RevisionNo = revisionNo
-	d.require(diffEntryFieldRevisionNo)
+	d.require(diffEntryChangedFieldRevisionNo)
 }
 
-func (d *DiffEntry) UnmarshalJSON(data []byte) error {
-	type unmarshaler DiffEntry
+func (d *DiffEntryChanged) UnmarshalJSON(data []byte) error {
+	type unmarshaler DiffEntryChanged
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*d = DiffEntry(value)
+	*d = DiffEntryChanged(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *d)
 	if err != nil {
 		return err
@@ -324,8 +487,8 @@ func (d *DiffEntry) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (d *DiffEntry) MarshalJSON() ([]byte, error) {
-	type embed DiffEntry
+func (d *DiffEntryChanged) MarshalJSON() ([]byte, error) {
+	type embed DiffEntryChanged
 	var marshaler = struct {
 		embed
 	}{
@@ -335,7 +498,7 @@ func (d *DiffEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(explicitMarshaler)
 }
 
-func (d *DiffEntry) String() string {
+func (d *DiffEntryChanged) String() string {
 	if d == nil {
 		return "<nil>"
 	}
@@ -350,39 +513,640 @@ func (d *DiffEntry) String() string {
 	return fmt.Sprintf("%#v", d)
 }
 
-// How an inode's visible state at the end of a diff differs from its state at the start.
-//
-// A newer server can return a kind that isn't listed here. Clients should skip an entry whose
-// kind they don't recognize.
-type DiffEntryKind string
-
-const (
-	DiffEntryKindCreated  DiffEntryKind = "created"
-	DiffEntryKindRestored DiffEntryKind = "restored"
-	DiffEntryKindDeleted  DiffEntryKind = "deleted"
-	DiffEntryKindMoved    DiffEntryKind = "moved"
-	DiffEntryKindChanged  DiffEntryKind = "changed"
+// The inode didn't exist at `from_seq`, and it's visible at `to_seq`.
+var (
+	diffEntryCreatedFieldBindingVersion = big.NewInt(1 << 0)
+	diffEntryCreatedFieldInodeID        = big.NewInt(1 << 1)
+	diffEntryCreatedFieldInodeKind      = big.NewInt(1 << 2)
+	diffEntryCreatedFieldPath           = big.NewInt(1 << 3)
+	diffEntryCreatedFieldRevisionNo     = big.NewInt(1 << 4)
 )
 
-func NewDiffEntryKindFromString(s string) (DiffEntryKind, error) {
-	switch s {
-	case "created":
-		return DiffEntryKindCreated, nil
-	case "restored":
-		return DiffEntryKindRestored, nil
-	case "deleted":
-		return DiffEntryKindDeleted, nil
-	case "moved":
-		return DiffEntryKindMoved, nil
-	case "changed":
-		return DiffEntryKindChanged, nil
-	}
-	var t DiffEntryKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
+type DiffEntryCreated struct {
+	// The opaque ID of the inode's binding at `to_seq`. It's absent for the namespace root.
+	BindingVersion *BindingVersion `json:"binding_version,omitempty" url:"binding_version,omitempty"`
+	// The inode whose state differs.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// Whether the inode is a file or a directory. A newer server can return another kind.
+	InodeKind InodeKind `json:"inode_kind" url:"inode_kind"`
+	// The inode's path at `to_seq`.
+	Path AbsolutePath `json:"path" url:"path"`
+	// The file's revision at `to_seq`. A directory has none.
+	RevisionNo *RevisionNo `json:"revision_no,omitempty" url:"revision_no,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
 }
 
-func (d DiffEntryKind) Ptr() *DiffEntryKind {
-	return &d
+func (d *DiffEntryCreated) GetBindingVersion() *BindingVersion {
+	if d == nil {
+		return nil
+	}
+	return d.BindingVersion
+}
+
+func (d *DiffEntryCreated) GetInodeID() InodeID {
+	if d == nil {
+		return ""
+	}
+	return d.InodeID
+}
+
+func (d *DiffEntryCreated) GetInodeKind() InodeKind {
+	if d == nil {
+		return ""
+	}
+	return d.InodeKind
+}
+
+func (d *DiffEntryCreated) GetPath() AbsolutePath {
+	if d == nil {
+		return ""
+	}
+	return d.Path
+}
+
+func (d *DiffEntryCreated) GetRevisionNo() *RevisionNo {
+	if d == nil {
+		return nil
+	}
+	return d.RevisionNo
+}
+
+func (d *DiffEntryCreated) GetExtraProperties() map[string]interface{} {
+	if d == nil {
+		return nil
+	}
+	return d.extraProperties
+}
+
+func (d *DiffEntryCreated) require(field *big.Int) {
+	if d.explicitFields == nil {
+		d.explicitFields = big.NewInt(0)
+	}
+	d.explicitFields.Or(d.explicitFields, field)
+}
+
+// SetBindingVersion sets the BindingVersion field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryCreated) SetBindingVersion(bindingVersion *BindingVersion) {
+	d.BindingVersion = bindingVersion
+	d.require(diffEntryCreatedFieldBindingVersion)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryCreated) SetInodeID(inodeID InodeID) {
+	d.InodeID = inodeID
+	d.require(diffEntryCreatedFieldInodeID)
+}
+
+// SetInodeKind sets the InodeKind field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryCreated) SetInodeKind(inodeKind InodeKind) {
+	d.InodeKind = inodeKind
+	d.require(diffEntryCreatedFieldInodeKind)
+}
+
+// SetPath sets the Path field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryCreated) SetPath(path AbsolutePath) {
+	d.Path = path
+	d.require(diffEntryCreatedFieldPath)
+}
+
+// SetRevisionNo sets the RevisionNo field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryCreated) SetRevisionNo(revisionNo *RevisionNo) {
+	d.RevisionNo = revisionNo
+	d.require(diffEntryCreatedFieldRevisionNo)
+}
+
+func (d *DiffEntryCreated) UnmarshalJSON(data []byte) error {
+	type unmarshaler DiffEntryCreated
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*d = DiffEntryCreated(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *d)
+	if err != nil {
+		return err
+	}
+	d.extraProperties = extraProperties
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d *DiffEntryCreated) MarshalJSON() ([]byte, error) {
+	type embed DiffEntryCreated
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*d),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, d.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (d *DiffEntryCreated) String() string {
+	if d == nil {
+		return "<nil>"
+	}
+	if len(d.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(d); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", d)
+}
+
+// The inode was visible at `from_seq`, and a deletion hides it at `to_seq`. A deleted
+// directory deletes everything below it.
+var (
+	diffEntryDeletedFieldInodeID      = big.NewInt(1 << 0)
+	diffEntryDeletedFieldInodeKind    = big.NewInt(1 << 1)
+	diffEntryDeletedFieldPreviousPath = big.NewInt(1 << 2)
+)
+
+type DiffEntryDeleted struct {
+	// The inode whose state differs.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// Whether the inode is a file or a directory. A newer server can return another kind.
+	InodeKind InodeKind `json:"inode_kind" url:"inode_kind"`
+	// The inode's path at `from_seq`.
+	PreviousPath AbsolutePath `json:"previous_path" url:"previous_path"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (d *DiffEntryDeleted) GetInodeID() InodeID {
+	if d == nil {
+		return ""
+	}
+	return d.InodeID
+}
+
+func (d *DiffEntryDeleted) GetInodeKind() InodeKind {
+	if d == nil {
+		return ""
+	}
+	return d.InodeKind
+}
+
+func (d *DiffEntryDeleted) GetPreviousPath() AbsolutePath {
+	if d == nil {
+		return ""
+	}
+	return d.PreviousPath
+}
+
+func (d *DiffEntryDeleted) GetExtraProperties() map[string]interface{} {
+	if d == nil {
+		return nil
+	}
+	return d.extraProperties
+}
+
+func (d *DiffEntryDeleted) require(field *big.Int) {
+	if d.explicitFields == nil {
+		d.explicitFields = big.NewInt(0)
+	}
+	d.explicitFields.Or(d.explicitFields, field)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryDeleted) SetInodeID(inodeID InodeID) {
+	d.InodeID = inodeID
+	d.require(diffEntryDeletedFieldInodeID)
+}
+
+// SetInodeKind sets the InodeKind field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryDeleted) SetInodeKind(inodeKind InodeKind) {
+	d.InodeKind = inodeKind
+	d.require(diffEntryDeletedFieldInodeKind)
+}
+
+// SetPreviousPath sets the PreviousPath field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryDeleted) SetPreviousPath(previousPath AbsolutePath) {
+	d.PreviousPath = previousPath
+	d.require(diffEntryDeletedFieldPreviousPath)
+}
+
+func (d *DiffEntryDeleted) UnmarshalJSON(data []byte) error {
+	type unmarshaler DiffEntryDeleted
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*d = DiffEntryDeleted(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *d)
+	if err != nil {
+		return err
+	}
+	d.extraProperties = extraProperties
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d *DiffEntryDeleted) MarshalJSON() ([]byte, error) {
+	type embed DiffEntryDeleted
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*d),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, d.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (d *DiffEntryDeleted) String() string {
+	if d == nil {
+		return "<nil>"
+	}
+	if len(d.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(d); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", d)
+}
+
+// The inode is visible at both sequences, under a different parent or name. A moved directory
+// moves everything below it, and its descendants aren't entries for the move.
+var (
+	diffEntryMovedFieldAccessRevisionNo     = big.NewInt(1 << 0)
+	diffEntryMovedFieldAttributesRevisionNo = big.NewInt(1 << 1)
+	diffEntryMovedFieldBindingVersion       = big.NewInt(1 << 2)
+	diffEntryMovedFieldInodeID              = big.NewInt(1 << 3)
+	diffEntryMovedFieldInodeKind            = big.NewInt(1 << 4)
+	diffEntryMovedFieldPath                 = big.NewInt(1 << 5)
+	diffEntryMovedFieldPreviousPath         = big.NewInt(1 << 6)
+	diffEntryMovedFieldRevisionNo           = big.NewInt(1 << 7)
+)
+
+type DiffEntryMoved struct {
+	// The inode's access revision at `to_seq`, when it differs between the two sequences.
+	AccessRevisionNo *AccessRevisionNo `json:"access_revision_no,omitempty" url:"access_revision_no,omitempty"`
+	// The inode's attribute revision at `to_seq`, when it differs between the two sequences.
+	AttributesRevisionNo *AttributesRevisionNo `json:"attributes_revision_no,omitempty" url:"attributes_revision_no,omitempty"`
+	// The opaque ID of the inode's binding at `to_seq`. It's absent for the namespace root.
+	BindingVersion *BindingVersion `json:"binding_version,omitempty" url:"binding_version,omitempty"`
+	// The inode whose state differs.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// Whether the inode is a file or a directory. A newer server can return another kind.
+	InodeKind InodeKind `json:"inode_kind" url:"inode_kind"`
+	// The inode's path at `to_seq`.
+	Path AbsolutePath `json:"path" url:"path"`
+	// The inode's path at `from_seq`.
+	PreviousPath AbsolutePath `json:"previous_path" url:"previous_path"`
+	// The file's revision at `to_seq`, when it differs between the two sequences.
+	RevisionNo *RevisionNo `json:"revision_no,omitempty" url:"revision_no,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (d *DiffEntryMoved) GetAccessRevisionNo() *AccessRevisionNo {
+	if d == nil {
+		return nil
+	}
+	return d.AccessRevisionNo
+}
+
+func (d *DiffEntryMoved) GetAttributesRevisionNo() *AttributesRevisionNo {
+	if d == nil {
+		return nil
+	}
+	return d.AttributesRevisionNo
+}
+
+func (d *DiffEntryMoved) GetBindingVersion() *BindingVersion {
+	if d == nil {
+		return nil
+	}
+	return d.BindingVersion
+}
+
+func (d *DiffEntryMoved) GetInodeID() InodeID {
+	if d == nil {
+		return ""
+	}
+	return d.InodeID
+}
+
+func (d *DiffEntryMoved) GetInodeKind() InodeKind {
+	if d == nil {
+		return ""
+	}
+	return d.InodeKind
+}
+
+func (d *DiffEntryMoved) GetPath() AbsolutePath {
+	if d == nil {
+		return ""
+	}
+	return d.Path
+}
+
+func (d *DiffEntryMoved) GetPreviousPath() AbsolutePath {
+	if d == nil {
+		return ""
+	}
+	return d.PreviousPath
+}
+
+func (d *DiffEntryMoved) GetRevisionNo() *RevisionNo {
+	if d == nil {
+		return nil
+	}
+	return d.RevisionNo
+}
+
+func (d *DiffEntryMoved) GetExtraProperties() map[string]interface{} {
+	if d == nil {
+		return nil
+	}
+	return d.extraProperties
+}
+
+func (d *DiffEntryMoved) require(field *big.Int) {
+	if d.explicitFields == nil {
+		d.explicitFields = big.NewInt(0)
+	}
+	d.explicitFields.Or(d.explicitFields, field)
+}
+
+// SetAccessRevisionNo sets the AccessRevisionNo field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetAccessRevisionNo(accessRevisionNo *AccessRevisionNo) {
+	d.AccessRevisionNo = accessRevisionNo
+	d.require(diffEntryMovedFieldAccessRevisionNo)
+}
+
+// SetAttributesRevisionNo sets the AttributesRevisionNo field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetAttributesRevisionNo(attributesRevisionNo *AttributesRevisionNo) {
+	d.AttributesRevisionNo = attributesRevisionNo
+	d.require(diffEntryMovedFieldAttributesRevisionNo)
+}
+
+// SetBindingVersion sets the BindingVersion field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetBindingVersion(bindingVersion *BindingVersion) {
+	d.BindingVersion = bindingVersion
+	d.require(diffEntryMovedFieldBindingVersion)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetInodeID(inodeID InodeID) {
+	d.InodeID = inodeID
+	d.require(diffEntryMovedFieldInodeID)
+}
+
+// SetInodeKind sets the InodeKind field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetInodeKind(inodeKind InodeKind) {
+	d.InodeKind = inodeKind
+	d.require(diffEntryMovedFieldInodeKind)
+}
+
+// SetPath sets the Path field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetPath(path AbsolutePath) {
+	d.Path = path
+	d.require(diffEntryMovedFieldPath)
+}
+
+// SetPreviousPath sets the PreviousPath field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetPreviousPath(previousPath AbsolutePath) {
+	d.PreviousPath = previousPath
+	d.require(diffEntryMovedFieldPreviousPath)
+}
+
+// SetRevisionNo sets the RevisionNo field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryMoved) SetRevisionNo(revisionNo *RevisionNo) {
+	d.RevisionNo = revisionNo
+	d.require(diffEntryMovedFieldRevisionNo)
+}
+
+func (d *DiffEntryMoved) UnmarshalJSON(data []byte) error {
+	type unmarshaler DiffEntryMoved
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*d = DiffEntryMoved(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *d)
+	if err != nil {
+		return err
+	}
+	d.extraProperties = extraProperties
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d *DiffEntryMoved) MarshalJSON() ([]byte, error) {
+	type embed DiffEntryMoved
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*d),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, d.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (d *DiffEntryMoved) String() string {
+	if d == nil {
+		return "<nil>"
+	}
+	if len(d.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(d); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", d)
+}
+
+// A deletion hid the inode at `from_seq`, and it's visible at `to_seq`. The visible
+// descendants of a restored directory come back with it, and they aren't entries.
+var (
+	diffEntryRestoredFieldBindingVersion = big.NewInt(1 << 0)
+	diffEntryRestoredFieldInodeID        = big.NewInt(1 << 1)
+	diffEntryRestoredFieldInodeKind      = big.NewInt(1 << 2)
+	diffEntryRestoredFieldPath           = big.NewInt(1 << 3)
+	diffEntryRestoredFieldRevisionNo     = big.NewInt(1 << 4)
+)
+
+type DiffEntryRestored struct {
+	// The opaque ID of the inode's binding at `to_seq`. It's absent for the namespace root.
+	BindingVersion *BindingVersion `json:"binding_version,omitempty" url:"binding_version,omitempty"`
+	// The inode whose state differs.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// Whether the inode is a file or a directory. A newer server can return another kind.
+	InodeKind InodeKind `json:"inode_kind" url:"inode_kind"`
+	// The inode's path at `to_seq`.
+	Path AbsolutePath `json:"path" url:"path"`
+	// The file's revision at `to_seq`. A directory has none.
+	RevisionNo *RevisionNo `json:"revision_no,omitempty" url:"revision_no,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (d *DiffEntryRestored) GetBindingVersion() *BindingVersion {
+	if d == nil {
+		return nil
+	}
+	return d.BindingVersion
+}
+
+func (d *DiffEntryRestored) GetInodeID() InodeID {
+	if d == nil {
+		return ""
+	}
+	return d.InodeID
+}
+
+func (d *DiffEntryRestored) GetInodeKind() InodeKind {
+	if d == nil {
+		return ""
+	}
+	return d.InodeKind
+}
+
+func (d *DiffEntryRestored) GetPath() AbsolutePath {
+	if d == nil {
+		return ""
+	}
+	return d.Path
+}
+
+func (d *DiffEntryRestored) GetRevisionNo() *RevisionNo {
+	if d == nil {
+		return nil
+	}
+	return d.RevisionNo
+}
+
+func (d *DiffEntryRestored) GetExtraProperties() map[string]interface{} {
+	if d == nil {
+		return nil
+	}
+	return d.extraProperties
+}
+
+func (d *DiffEntryRestored) require(field *big.Int) {
+	if d.explicitFields == nil {
+		d.explicitFields = big.NewInt(0)
+	}
+	d.explicitFields.Or(d.explicitFields, field)
+}
+
+// SetBindingVersion sets the BindingVersion field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryRestored) SetBindingVersion(bindingVersion *BindingVersion) {
+	d.BindingVersion = bindingVersion
+	d.require(diffEntryRestoredFieldBindingVersion)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryRestored) SetInodeID(inodeID InodeID) {
+	d.InodeID = inodeID
+	d.require(diffEntryRestoredFieldInodeID)
+}
+
+// SetInodeKind sets the InodeKind field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryRestored) SetInodeKind(inodeKind InodeKind) {
+	d.InodeKind = inodeKind
+	d.require(diffEntryRestoredFieldInodeKind)
+}
+
+// SetPath sets the Path field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryRestored) SetPath(path AbsolutePath) {
+	d.Path = path
+	d.require(diffEntryRestoredFieldPath)
+}
+
+// SetRevisionNo sets the RevisionNo field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (d *DiffEntryRestored) SetRevisionNo(revisionNo *RevisionNo) {
+	d.RevisionNo = revisionNo
+	d.require(diffEntryRestoredFieldRevisionNo)
+}
+
+func (d *DiffEntryRestored) UnmarshalJSON(data []byte) error {
+	type unmarshaler DiffEntryRestored
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*d = DiffEntryRestored(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *d)
+	if err != nil {
+		return err
+	}
+	d.extraProperties = extraProperties
+	d.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (d *DiffEntryRestored) MarshalJSON() ([]byte, error) {
+	type embed DiffEntryRestored
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*d),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, d.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (d *DiffEntryRestored) String() string {
+	if d == nil {
+		return "<nil>"
+	}
+	if len(d.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(d.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(d); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", d)
 }
 
 // One page of a diff: the inodes whose visible state at `to_seq` differs from their state at

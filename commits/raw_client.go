@@ -34,7 +34,7 @@ func NewRawClient(options *core.RequestOptions) *RawClient {
 
 func (r *RawClient) Create(
 	ctx context.Context,
-	request *loonfs.CommitRequest,
+	request *loonfs.CreateCommitRequest,
 	opts ...option.RequestOption,
 ) (*core.Response[*loonfs.Commit], error) {
 	options := core.NewRequestOptions(opts...)

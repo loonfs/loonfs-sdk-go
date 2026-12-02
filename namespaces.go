@@ -286,7 +286,7 @@ var (
 	mergeForkRequestFieldCommitID          = big.NewInt(1 << 1)
 	mergeForkRequestFieldMessage           = big.NewInt(1 << 2)
 	mergeForkRequestFieldSourceNamespaceID = big.NewInt(1 << 3)
-	mergeForkRequestFieldThroughSeq        = big.NewInt(1 << 4)
+	mergeForkRequestFieldSourceThroughSeq  = big.NewInt(1 << 4)
 )
 
 type MergeForkRequest struct {
@@ -301,7 +301,7 @@ type MergeForkRequest struct {
 	SourceNamespaceID NamespaceID `json:"source_namespace_id" url:"-"`
 	// The fork sequence that the merge applies the fork's commits through. Without it, the merge
 	// applies them through the fork's head.
-	ThroughSeq *CommitSeq `json:"through_seq,omitempty" url:"-"`
+	SourceThroughSeq *CommitSeq `json:"source_through_seq,omitempty" url:"-"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -342,11 +342,11 @@ func (m *MergeForkRequest) SetSourceNamespaceID(sourceNamespaceID NamespaceID) {
 	m.require(mergeForkRequestFieldSourceNamespaceID)
 }
 
-// SetThroughSeq sets the ThroughSeq field and marks it as non-optional;
+// SetSourceThroughSeq sets the SourceThroughSeq field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeForkRequest) SetThroughSeq(throughSeq *CommitSeq) {
-	m.ThroughSeq = throughSeq
-	m.require(mergeForkRequestFieldThroughSeq)
+func (m *MergeForkRequest) SetSourceThroughSeq(sourceThroughSeq *CommitSeq) {
+	m.SourceThroughSeq = sourceThroughSeq
+	m.require(mergeForkRequestFieldSourceThroughSeq)
 }
 
 func (m *MergeForkRequest) UnmarshalJSON(data []byte) error {
@@ -425,7 +425,7 @@ var (
 	replayForkRequestFieldCommitID          = big.NewInt(1 << 1)
 	replayForkRequestFieldMessage           = big.NewInt(1 << 2)
 	replayForkRequestFieldSourceNamespaceID = big.NewInt(1 << 3)
-	replayForkRequestFieldThroughSeq        = big.NewInt(1 << 4)
+	replayForkRequestFieldSourceThroughSeq  = big.NewInt(1 << 4)
 )
 
 type ReplayForkRequest struct {
@@ -440,7 +440,7 @@ type ReplayForkRequest struct {
 	SourceNamespaceID NamespaceID `json:"source_namespace_id" url:"-"`
 	// The fork sequence that the replay commit replays the fork's commits through. Without it,
 	// the replay commit replays them through the fork's head.
-	ThroughSeq *CommitSeq `json:"through_seq,omitempty" url:"-"`
+	SourceThroughSeq *CommitSeq `json:"source_through_seq,omitempty" url:"-"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -481,11 +481,11 @@ func (r *ReplayForkRequest) SetSourceNamespaceID(sourceNamespaceID NamespaceID) 
 	r.require(replayForkRequestFieldSourceNamespaceID)
 }
 
-// SetThroughSeq sets the ThroughSeq field and marks it as non-optional;
+// SetSourceThroughSeq sets the SourceThroughSeq field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReplayForkRequest) SetThroughSeq(throughSeq *CommitSeq) {
-	r.ThroughSeq = throughSeq
-	r.require(replayForkRequestFieldThroughSeq)
+func (r *ReplayForkRequest) SetSourceThroughSeq(sourceThroughSeq *CommitSeq) {
+	r.SourceThroughSeq = sourceThroughSeq
+	r.require(replayForkRequestFieldSourceThroughSeq)
 }
 
 func (r *ReplayForkRequest) UnmarshalJSON(data []byte) error {
@@ -756,32 +756,301 @@ func (l *ListNamespacesResponse) String() string {
 	return fmt.Sprintf("%#v", l)
 }
 
-// One inode whose change a merge can't apply, because the namespace being merged into changed
-// the inode after the fork point, hides it, or has the name that the change needs.
+// One inode whose change a merge can't apply, because the target changed the inode after the
+// fork point, hides it, or has the name that the change needs.
+//
+// `kind` is the check of the conflict rule that the change failed.
+type MergeConflict struct {
+	Kind       string
+	Access     *MergeConflictAccess
+	Attributes *MergeConflictAttributes
+	Binding    *MergeConflictBinding
+	Content    *MergeConflictContent
+	Dependency *MergeConflictDependency
+	Name       *MergeConflictName
+	Subtree    *MergeConflictSubtree
+	Visibility *MergeConflictVisibility
+
+	rawJSON json.RawMessage
+}
+
+func (m *MergeConflict) GetKind() string {
+	if m == nil {
+		return ""
+	}
+	return m.Kind
+}
+
+func (m *MergeConflict) GetAccess() *MergeConflictAccess {
+	if m == nil {
+		return nil
+	}
+	return m.Access
+}
+
+func (m *MergeConflict) GetAttributes() *MergeConflictAttributes {
+	if m == nil {
+		return nil
+	}
+	return m.Attributes
+}
+
+func (m *MergeConflict) GetBinding() *MergeConflictBinding {
+	if m == nil {
+		return nil
+	}
+	return m.Binding
+}
+
+func (m *MergeConflict) GetContent() *MergeConflictContent {
+	if m == nil {
+		return nil
+	}
+	return m.Content
+}
+
+func (m *MergeConflict) GetDependency() *MergeConflictDependency {
+	if m == nil {
+		return nil
+	}
+	return m.Dependency
+}
+
+func (m *MergeConflict) GetName() *MergeConflictName {
+	if m == nil {
+		return nil
+	}
+	return m.Name
+}
+
+func (m *MergeConflict) GetSubtree() *MergeConflictSubtree {
+	if m == nil {
+		return nil
+	}
+	return m.Subtree
+}
+
+func (m *MergeConflict) GetVisibility() *MergeConflictVisibility {
+	if m == nil {
+		return nil
+	}
+	return m.Visibility
+}
+
+func (m *MergeConflict) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	m.Kind = unmarshaler.Kind
+	if unmarshaler.Kind == "" {
+		return fmt.Errorf("%T did not include discriminant kind", m)
+	}
+	switch unmarshaler.Kind {
+	case "access":
+		value := new(MergeConflictAccess)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Access = value
+	case "attributes":
+		value := new(MergeConflictAttributes)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Attributes = value
+	case "binding":
+		value := new(MergeConflictBinding)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Binding = value
+	case "content":
+		value := new(MergeConflictContent)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Content = value
+	case "dependency":
+		value := new(MergeConflictDependency)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Dependency = value
+	case "name":
+		value := new(MergeConflictName)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Name = value
+	case "subtree":
+		value := new(MergeConflictSubtree)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Subtree = value
+	case "visibility":
+		value := new(MergeConflictVisibility)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		m.Visibility = value
+	}
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m MergeConflict) MarshalJSON() ([]byte, error) {
+	if err := m.validate(); err != nil {
+		return nil, err
+	}
+	if m.Access != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Access, "kind", "access")
+	}
+	if m.Attributes != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Attributes, "kind", "attributes")
+	}
+	if m.Binding != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Binding, "kind", "binding")
+	}
+	if m.Content != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Content, "kind", "content")
+	}
+	if m.Dependency != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Dependency, "kind", "dependency")
+	}
+	if m.Name != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Name, "kind", "name")
+	}
+	if m.Subtree != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Subtree, "kind", "subtree")
+	}
+	if m.Visibility != nil {
+		return internal.MarshalJSONWithExtraProperty(m.Visibility, "kind", "visibility")
+	}
+	if len(m.rawJSON) > 0 {
+		return m.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", m)
+}
+
+type MergeConflictVisitor interface {
+	VisitAccess(*MergeConflictAccess) error
+	VisitAttributes(*MergeConflictAttributes) error
+	VisitBinding(*MergeConflictBinding) error
+	VisitContent(*MergeConflictContent) error
+	VisitDependency(*MergeConflictDependency) error
+	VisitName(*MergeConflictName) error
+	VisitSubtree(*MergeConflictSubtree) error
+	VisitVisibility(*MergeConflictVisibility) error
+}
+
+func (m *MergeConflict) Accept(visitor MergeConflictVisitor) error {
+	if m.Access != nil {
+		return visitor.VisitAccess(m.Access)
+	}
+	if m.Attributes != nil {
+		return visitor.VisitAttributes(m.Attributes)
+	}
+	if m.Binding != nil {
+		return visitor.VisitBinding(m.Binding)
+	}
+	if m.Content != nil {
+		return visitor.VisitContent(m.Content)
+	}
+	if m.Dependency != nil {
+		return visitor.VisitDependency(m.Dependency)
+	}
+	if m.Name != nil {
+		return visitor.VisitName(m.Name)
+	}
+	if m.Subtree != nil {
+		return visitor.VisitSubtree(m.Subtree)
+	}
+	if m.Visibility != nil {
+		return visitor.VisitVisibility(m.Visibility)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", m)
+}
+
+func (m *MergeConflict) validate() error {
+	if m == nil {
+		return fmt.Errorf("type %T is nil", m)
+	}
+	var fields []string
+	if m.Access != nil {
+		fields = append(fields, "access")
+	}
+	if m.Attributes != nil {
+		fields = append(fields, "attributes")
+	}
+	if m.Binding != nil {
+		fields = append(fields, "binding")
+	}
+	if m.Content != nil {
+		fields = append(fields, "content")
+	}
+	if m.Dependency != nil {
+		fields = append(fields, "dependency")
+	}
+	if m.Name != nil {
+		fields = append(fields, "name")
+	}
+	if m.Subtree != nil {
+		fields = append(fields, "subtree")
+	}
+	if m.Visibility != nil {
+		fields = append(fields, "visibility")
+	}
+	if len(fields) == 0 {
+		if m.Kind != "" {
+			if len(m.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", m, m.Kind)
+		}
+		return fmt.Errorf("type %T is empty", m)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", m, fields)
+	}
+	if m.Kind != "" {
+		field := fields[0]
+		if m.Kind != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				m,
+				m.Kind,
+				m,
+			)
+		}
+	}
+	return nil
+}
+
+// The inode's current access row was committed after the fork point by a commit that isn't a
+// merge of this fork.
 var (
-	mergeConflictFieldBase    = big.NewInt(1 << 0)
-	mergeConflictFieldInodeID = big.NewInt(1 << 1)
-	mergeConflictFieldKind    = big.NewInt(1 << 2)
-	mergeConflictFieldOurs    = big.NewInt(1 << 3)
-	mergeConflictFieldTheirs  = big.NewInt(1 << 4)
+	mergeConflictAccessFieldBase    = big.NewInt(1 << 0)
+	mergeConflictAccessFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictAccessFieldSource  = big.NewInt(1 << 2)
+	mergeConflictAccessFieldTarget  = big.NewInt(1 << 3)
 )
 
-type MergeConflict struct {
-	// The version that the fork started from, which is the merged-into namespace's version at
-	// the fork point. It's absent for an inode that the fork created.
+type MergeConflictAccess struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
 	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
-	// The inode. It has the same ID in the fork and in the namespace being merged into.
+	// The inode. It has the same ID in the fork and in the target.
 	InodeID InodeID `json:"inode_id" url:"inode_id"`
-	// Which check failed.
-	Kind MergeConflictKind `json:"kind" url:"kind"`
 	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
 	// deleted.
-	Ours *MergeConflictVersion `json:"ours,omitempty" url:"ours,omitempty"`
-	// The merged-into namespace's current version. It's absent when that namespace deleted or
-	// hides the inode. For a `name` conflict, it's the inode that has the name there. For a
-	// `dependency` conflict, it's the fork's version of the inode whose change was skipped (the
-	// directory, or the moved inode), so its path is the `ours` path of that inode's own entry.
-	Theirs *MergeConflictVersion `json:"theirs,omitempty" url:"theirs,omitempty"`
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -790,49 +1059,42 @@ type MergeConflict struct {
 	rawJSON         json.RawMessage
 }
 
-func (m *MergeConflict) GetBase() *MergeConflictVersion {
+func (m *MergeConflictAccess) GetBase() *MergeConflictVersion {
 	if m == nil {
 		return nil
 	}
 	return m.Base
 }
 
-func (m *MergeConflict) GetInodeID() InodeID {
+func (m *MergeConflictAccess) GetInodeID() InodeID {
 	if m == nil {
 		return ""
 	}
 	return m.InodeID
 }
 
-func (m *MergeConflict) GetKind() MergeConflictKind {
-	if m == nil {
-		return ""
-	}
-	return m.Kind
-}
-
-func (m *MergeConflict) GetOurs() *MergeConflictVersion {
+func (m *MergeConflictAccess) GetSource() *MergeConflictVersion {
 	if m == nil {
 		return nil
 	}
-	return m.Ours
+	return m.Source
 }
 
-func (m *MergeConflict) GetTheirs() *MergeConflictVersion {
+func (m *MergeConflictAccess) GetTarget() *MergeConflictVersion {
 	if m == nil {
 		return nil
 	}
-	return m.Theirs
+	return m.Target
 }
 
-func (m *MergeConflict) GetExtraProperties() map[string]interface{} {
+func (m *MergeConflictAccess) GetExtraProperties() map[string]interface{} {
 	if m == nil {
 		return nil
 	}
 	return m.extraProperties
 }
 
-func (m *MergeConflict) require(field *big.Int) {
+func (m *MergeConflictAccess) require(field *big.Int) {
 	if m.explicitFields == nil {
 		m.explicitFields = big.NewInt(0)
 	}
@@ -841,46 +1103,39 @@ func (m *MergeConflict) require(field *big.Int) {
 
 // SetBase sets the Base field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeConflict) SetBase(base *MergeConflictVersion) {
+func (m *MergeConflictAccess) SetBase(base *MergeConflictVersion) {
 	m.Base = base
-	m.require(mergeConflictFieldBase)
+	m.require(mergeConflictAccessFieldBase)
 }
 
 // SetInodeID sets the InodeID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeConflict) SetInodeID(inodeID InodeID) {
+func (m *MergeConflictAccess) SetInodeID(inodeID InodeID) {
 	m.InodeID = inodeID
-	m.require(mergeConflictFieldInodeID)
+	m.require(mergeConflictAccessFieldInodeID)
 }
 
-// SetKind sets the Kind field and marks it as non-optional;
+// SetSource sets the Source field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeConflict) SetKind(kind MergeConflictKind) {
-	m.Kind = kind
-	m.require(mergeConflictFieldKind)
+func (m *MergeConflictAccess) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictAccessFieldSource)
 }
 
-// SetOurs sets the Ours field and marks it as non-optional;
+// SetTarget sets the Target field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeConflict) SetOurs(ours *MergeConflictVersion) {
-	m.Ours = ours
-	m.require(mergeConflictFieldOurs)
+func (m *MergeConflictAccess) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictAccessFieldTarget)
 }
 
-// SetTheirs sets the Theirs field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (m *MergeConflict) SetTheirs(theirs *MergeConflictVersion) {
-	m.Theirs = theirs
-	m.require(mergeConflictFieldTheirs)
-}
-
-func (m *MergeConflict) UnmarshalJSON(data []byte) error {
-	type unmarshaler MergeConflict
+func (m *MergeConflictAccess) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictAccess
 	var value unmarshaler
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*m = MergeConflict(value)
+	*m = MergeConflictAccess(value)
 	extraProperties, err := internal.ExtractExtraProperties(data, *m)
 	if err != nil {
 		return err
@@ -890,8 +1145,8 @@ func (m *MergeConflict) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (m *MergeConflict) MarshalJSON() ([]byte, error) {
-	type embed MergeConflict
+func (m *MergeConflictAccess) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictAccess
 	var marshaler = struct {
 		embed
 	}{
@@ -901,7 +1156,7 @@ func (m *MergeConflict) MarshalJSON() ([]byte, error) {
 	return json.Marshal(explicitMarshaler)
 }
 
-func (m *MergeConflict) String() string {
+func (m *MergeConflictAccess) String() string {
 	if m == nil {
 		return "<nil>"
 	}
@@ -916,45 +1171,850 @@ func (m *MergeConflict) String() string {
 	return fmt.Sprintf("%#v", m)
 }
 
-// Which check of the conflict rule a merge's change failed.
-type MergeConflictKind string
-
-const (
-	MergeConflictKindContent    MergeConflictKind = "content"
-	MergeConflictKindBinding    MergeConflictKind = "binding"
-	MergeConflictKindAttributes MergeConflictKind = "attributes"
-	MergeConflictKindAccess     MergeConflictKind = "access"
-	MergeConflictKindVisibility MergeConflictKind = "visibility"
-	MergeConflictKindName       MergeConflictKind = "name"
-	MergeConflictKindSubtree    MergeConflictKind = "subtree"
-	MergeConflictKindDependency MergeConflictKind = "dependency"
+// The inode's current attribute row was committed after the fork point by a commit that
+// isn't a merge of this fork.
+var (
+	mergeConflictAttributesFieldBase    = big.NewInt(1 << 0)
+	mergeConflictAttributesFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictAttributesFieldSource  = big.NewInt(1 << 2)
+	mergeConflictAttributesFieldTarget  = big.NewInt(1 << 3)
 )
 
-func NewMergeConflictKindFromString(s string) (MergeConflictKind, error) {
-	switch s {
-	case "content":
-		return MergeConflictKindContent, nil
-	case "binding":
-		return MergeConflictKindBinding, nil
-	case "attributes":
-		return MergeConflictKindAttributes, nil
-	case "access":
-		return MergeConflictKindAccess, nil
-	case "visibility":
-		return MergeConflictKindVisibility, nil
-	case "name":
-		return MergeConflictKindName, nil
-	case "subtree":
-		return MergeConflictKindSubtree, nil
-	case "dependency":
-		return MergeConflictKindDependency, nil
-	}
-	var t MergeConflictKind
-	return "", fmt.Errorf("%s is not a valid %T", s, t)
+type MergeConflictAttributes struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
 }
 
-func (m MergeConflictKind) Ptr() *MergeConflictKind {
-	return &m
+func (m *MergeConflictAttributes) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictAttributes) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictAttributes) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictAttributes) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictAttributes) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictAttributes) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictAttributes) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictAttributesFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictAttributes) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictAttributesFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictAttributes) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictAttributesFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictAttributes) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictAttributesFieldTarget)
+}
+
+func (m *MergeConflictAttributes) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictAttributes
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictAttributes(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictAttributes) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictAttributes
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictAttributes) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// The inode's current binding was committed after the fork point by a commit that isn't a
+// merge of this fork.
+var (
+	mergeConflictBindingFieldBase    = big.NewInt(1 << 0)
+	mergeConflictBindingFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictBindingFieldSource  = big.NewInt(1 << 2)
+	mergeConflictBindingFieldTarget  = big.NewInt(1 << 3)
+)
+
+type MergeConflictBinding struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictBinding) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictBinding) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictBinding) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictBinding) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictBinding) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictBinding) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictBinding) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictBindingFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictBinding) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictBindingFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictBinding) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictBindingFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictBinding) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictBindingFieldTarget)
+}
+
+func (m *MergeConflictBinding) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictBinding
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictBinding(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictBinding) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictBinding
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictBinding) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// The file's current revision was committed after the fork point by a commit that isn't a
+// merge of this fork.
+var (
+	mergeConflictContentFieldBase    = big.NewInt(1 << 0)
+	mergeConflictContentFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictContentFieldSource  = big.NewInt(1 << 2)
+	mergeConflictContentFieldTarget  = big.NewInt(1 << 3)
+)
+
+type MergeConflictContent struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictContent) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictContent) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictContent) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictContent) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictContent) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictContent) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictContent) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictContentFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictContent) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictContentFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictContent) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictContentFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictContent) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictContentFieldTarget)
+}
+
+func (m *MergeConflictContent) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictContent
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictContent(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictContent) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictContent
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictContent) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// The change depends on a change that a rebase's replay commit skipped: a create, a
+// restore, or a move into a directory whose create or restore was skipped, or the delete of
+// a directory that still contains an inode whose move out of it was skipped.
+var (
+	mergeConflictDependencyFieldBase       = big.NewInt(1 << 0)
+	mergeConflictDependencyFieldDependency = big.NewInt(1 << 1)
+	mergeConflictDependencyFieldInodeID    = big.NewInt(1 << 2)
+	mergeConflictDependencyFieldSource     = big.NewInt(1 << 3)
+)
+
+type MergeConflictDependency struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The fork's version of the inode whose change was skipped (the directory, or the moved
+	// inode), so its path is the `source` path of that inode's own entry.
+	Dependency *MergeConflictVersion `json:"dependency" url:"dependency"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictDependency) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictDependency) GetDependency() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Dependency
+}
+
+func (m *MergeConflictDependency) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictDependency) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictDependency) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictDependency) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictDependency) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictDependencyFieldBase)
+}
+
+// SetDependency sets the Dependency field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictDependency) SetDependency(dependency *MergeConflictVersion) {
+	m.Dependency = dependency
+	m.require(mergeConflictDependencyFieldDependency)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictDependency) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictDependencyFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictDependency) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictDependencyFieldSource)
+}
+
+func (m *MergeConflictDependency) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictDependency
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictDependency(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictDependency) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictDependency
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictDependency) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// Another inode has the name that the fork's create or move needs. `target` is the version
+// of that inode.
+var (
+	mergeConflictNameFieldBase    = big.NewInt(1 << 0)
+	mergeConflictNameFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictNameFieldSource  = big.NewInt(1 << 2)
+	mergeConflictNameFieldTarget  = big.NewInt(1 << 3)
+)
+
+type MergeConflictName struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictName) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictName) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictName) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictName) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictName) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictName) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictName) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictNameFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictName) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictNameFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictName) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictNameFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictName) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictNameFieldTarget)
+}
+
+func (m *MergeConflictName) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictName
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictName(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictName) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictName
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictName) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// Something below a directory that the fork deleted or moved changed after the fork point.
+var (
+	mergeConflictSubtreeFieldBase    = big.NewInt(1 << 0)
+	mergeConflictSubtreeFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictSubtreeFieldSource  = big.NewInt(1 << 2)
+	mergeConflictSubtreeFieldTarget  = big.NewInt(1 << 3)
+)
+
+type MergeConflictSubtree struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictSubtree) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictSubtree) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictSubtree) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictSubtree) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictSubtree) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictSubtree) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictSubtree) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictSubtreeFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictSubtree) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictSubtreeFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictSubtree) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictSubtreeFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictSubtree) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictSubtreeFieldTarget)
+}
+
+func (m *MergeConflictSubtree) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictSubtree
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictSubtree(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictSubtree) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictSubtree
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictSubtree) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
 }
 
 // One version of an inode in a merge conflict.
@@ -1064,6 +2124,147 @@ func (m *MergeConflictVersion) MarshalJSON() ([]byte, error) {
 }
 
 func (m *MergeConflictVersion) String() string {
+	if m == nil {
+		return "<nil>"
+	}
+	if len(m.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(m.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(m); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", m)
+}
+
+// A deletion hides the inode or one of its ancestors, or the parent that an inode that the
+// fork created or moved needs.
+var (
+	mergeConflictVisibilityFieldBase    = big.NewInt(1 << 0)
+	mergeConflictVisibilityFieldInodeID = big.NewInt(1 << 1)
+	mergeConflictVisibilityFieldSource  = big.NewInt(1 << 2)
+	mergeConflictVisibilityFieldTarget  = big.NewInt(1 << 3)
+)
+
+type MergeConflictVisibility struct {
+	// The version that the fork started from, which is the target's version at the fork point.
+	// It's absent for an inode that the fork created.
+	Base *MergeConflictVersion `json:"base,omitempty" url:"base,omitempty"`
+	// The inode. It has the same ID in the fork and in the target.
+	InodeID InodeID `json:"inode_id" url:"inode_id"`
+	// The fork's version at the end of the merge's range. It's absent for an inode that the fork
+	// deleted.
+	Source *MergeConflictVersion `json:"source,omitempty" url:"source,omitempty"`
+	// The target's current version. It's absent when the target deleted or hides the inode. For
+	// a `name` conflict, it's the version of the inode that has the name in the target.
+	Target *MergeConflictVersion `json:"target,omitempty" url:"target,omitempty"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (m *MergeConflictVisibility) GetBase() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Base
+}
+
+func (m *MergeConflictVisibility) GetInodeID() InodeID {
+	if m == nil {
+		return ""
+	}
+	return m.InodeID
+}
+
+func (m *MergeConflictVisibility) GetSource() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Source
+}
+
+func (m *MergeConflictVisibility) GetTarget() *MergeConflictVersion {
+	if m == nil {
+		return nil
+	}
+	return m.Target
+}
+
+func (m *MergeConflictVisibility) GetExtraProperties() map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	return m.extraProperties
+}
+
+func (m *MergeConflictVisibility) require(field *big.Int) {
+	if m.explicitFields == nil {
+		m.explicitFields = big.NewInt(0)
+	}
+	m.explicitFields.Or(m.explicitFields, field)
+}
+
+// SetBase sets the Base field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictVisibility) SetBase(base *MergeConflictVersion) {
+	m.Base = base
+	m.require(mergeConflictVisibilityFieldBase)
+}
+
+// SetInodeID sets the InodeID field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictVisibility) SetInodeID(inodeID InodeID) {
+	m.InodeID = inodeID
+	m.require(mergeConflictVisibilityFieldInodeID)
+}
+
+// SetSource sets the Source field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictVisibility) SetSource(source *MergeConflictVersion) {
+	m.Source = source
+	m.require(mergeConflictVisibilityFieldSource)
+}
+
+// SetTarget sets the Target field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (m *MergeConflictVisibility) SetTarget(target *MergeConflictVersion) {
+	m.Target = target
+	m.require(mergeConflictVisibilityFieldTarget)
+}
+
+func (m *MergeConflictVisibility) UnmarshalJSON(data []byte) error {
+	type unmarshaler MergeConflictVisibility
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = MergeConflictVisibility(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *m)
+	if err != nil {
+		return err
+	}
+	m.extraProperties = extraProperties
+	m.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (m *MergeConflictVisibility) MarshalJSON() ([]byte, error) {
+	type embed MergeConflictVisibility
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*m),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, m.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (m *MergeConflictVisibility) String() string {
 	if m == nil {
 		return "<nil>"
 	}
@@ -1286,6 +2487,181 @@ func (n *NamespaceMetadata) String() string {
 		return value
 	}
 	return fmt.Sprintf("%#v", n)
+}
+
+// Where a fork's next merge into a namespace starts.
+type NextMergeRange struct {
+	Outcome              string
+	Covered              *NextMergeRangeOutcomeCovered
+	ForkPointBelowFloor  *NextMergeRangeOutcomeForkPointBelowFloor
+	Open                 *NextMergeRangeOutcomeOpen
+	RangeStartBelowFloor *NextMergeRangeOutcomeRangeStartBelowFloor
+
+	rawJSON json.RawMessage
+}
+
+func (n *NextMergeRange) GetOutcome() string {
+	if n == nil {
+		return ""
+	}
+	return n.Outcome
+}
+
+func (n *NextMergeRange) GetCovered() *NextMergeRangeOutcomeCovered {
+	if n == nil {
+		return nil
+	}
+	return n.Covered
+}
+
+func (n *NextMergeRange) GetForkPointBelowFloor() *NextMergeRangeOutcomeForkPointBelowFloor {
+	if n == nil {
+		return nil
+	}
+	return n.ForkPointBelowFloor
+}
+
+func (n *NextMergeRange) GetOpen() *NextMergeRangeOutcomeOpen {
+	if n == nil {
+		return nil
+	}
+	return n.Open
+}
+
+func (n *NextMergeRange) GetRangeStartBelowFloor() *NextMergeRangeOutcomeRangeStartBelowFloor {
+	if n == nil {
+		return nil
+	}
+	return n.RangeStartBelowFloor
+}
+
+func (n *NextMergeRange) UnmarshalJSON(data []byte) error {
+	var unmarshaler struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+		return err
+	}
+	n.Outcome = unmarshaler.Outcome
+	if unmarshaler.Outcome == "" {
+		return fmt.Errorf("%T did not include discriminant outcome", n)
+	}
+	switch unmarshaler.Outcome {
+	case "covered":
+		value := new(NextMergeRangeOutcomeCovered)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Covered = value
+	case "fork_point_below_floor":
+		value := new(NextMergeRangeOutcomeForkPointBelowFloor)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.ForkPointBelowFloor = value
+	case "open":
+		value := new(NextMergeRangeOutcomeOpen)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.Open = value
+	case "range_start_below_floor":
+		value := new(NextMergeRangeOutcomeRangeStartBelowFloor)
+		if err := json.Unmarshal(data, &value); err != nil {
+			return err
+		}
+		n.RangeStartBelowFloor = value
+	}
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n NextMergeRange) MarshalJSON() ([]byte, error) {
+	if err := n.validate(); err != nil {
+		return nil, err
+	}
+	if n.Covered != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Covered, "outcome", "covered")
+	}
+	if n.ForkPointBelowFloor != nil {
+		return internal.MarshalJSONWithExtraProperty(n.ForkPointBelowFloor, "outcome", "fork_point_below_floor")
+	}
+	if n.Open != nil {
+		return internal.MarshalJSONWithExtraProperty(n.Open, "outcome", "open")
+	}
+	if n.RangeStartBelowFloor != nil {
+		return internal.MarshalJSONWithExtraProperty(n.RangeStartBelowFloor, "outcome", "range_start_below_floor")
+	}
+	if len(n.rawJSON) > 0 {
+		return n.rawJSON, nil
+	}
+	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+type NextMergeRangeVisitor interface {
+	VisitCovered(*NextMergeRangeOutcomeCovered) error
+	VisitForkPointBelowFloor(*NextMergeRangeOutcomeForkPointBelowFloor) error
+	VisitOpen(*NextMergeRangeOutcomeOpen) error
+	VisitRangeStartBelowFloor(*NextMergeRangeOutcomeRangeStartBelowFloor) error
+}
+
+func (n *NextMergeRange) Accept(visitor NextMergeRangeVisitor) error {
+	if n.Covered != nil {
+		return visitor.VisitCovered(n.Covered)
+	}
+	if n.ForkPointBelowFloor != nil {
+		return visitor.VisitForkPointBelowFloor(n.ForkPointBelowFloor)
+	}
+	if n.Open != nil {
+		return visitor.VisitOpen(n.Open)
+	}
+	if n.RangeStartBelowFloor != nil {
+		return visitor.VisitRangeStartBelowFloor(n.RangeStartBelowFloor)
+	}
+	return fmt.Errorf("type %T does not define a non-empty union type", n)
+}
+
+func (n *NextMergeRange) validate() error {
+	if n == nil {
+		return fmt.Errorf("type %T is nil", n)
+	}
+	var fields []string
+	if n.Covered != nil {
+		fields = append(fields, "covered")
+	}
+	if n.ForkPointBelowFloor != nil {
+		fields = append(fields, "fork_point_below_floor")
+	}
+	if n.Open != nil {
+		fields = append(fields, "open")
+	}
+	if n.RangeStartBelowFloor != nil {
+		fields = append(fields, "range_start_below_floor")
+	}
+	if len(fields) == 0 {
+		if n.Outcome != "" {
+			if len(n.rawJSON) > 0 {
+				return nil
+			}
+			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Outcome)
+		}
+		return fmt.Errorf("type %T is empty", n)
+	}
+	if len(fields) > 1 {
+		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
+	}
+	if n.Outcome != "" {
+		field := fields[0]
+		if n.Outcome != field {
+			return fmt.Errorf(
+				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
+				n,
+				n.Outcome,
+				n,
+			)
+		}
+	}
+	return nil
 }
 
 // A rebase's new fork already merged the fork's work into the namespace, so a merge or a
@@ -1801,13 +3177,13 @@ func (n *NextMergeRangeOutcomeOpen) String() string {
 // `below_retention_floor`, because the fork no longer keeps the history that the merge's net
 // change needs.
 var (
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldForkPointSeq      = big.NewInt(1 << 0)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldMerge             = big.NewInt(1 << 1)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldNamespaceID       = big.NewInt(1 << 2)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldNextAfterSeq      = big.NewInt(1 << 3)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldRetentionFloorSeq = big.NewInt(1 << 4)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceHeadSeq     = big.NewInt(1 << 5)
-	nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceNamespaceID = big.NewInt(1 << 6)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldForkPointSeq            = big.NewInt(1 << 0)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldMerge                   = big.NewInt(1 << 1)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldNamespaceID             = big.NewInt(1 << 2)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldNextAfterSeq            = big.NewInt(1 << 3)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceHeadSeq           = big.NewInt(1 << 4)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceNamespaceID       = big.NewInt(1 << 5)
+	nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceRetentionFloorSeq = big.NewInt(1 << 6)
 )
 
 type NextMergeRangeOutcomeRangeStartBelowFloor struct {
@@ -1821,12 +3197,12 @@ type NextMergeRangeOutcomeRangeStartBelowFloor struct {
 	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
 	// The fork sequence that the next merge would start after, as for `open`.
 	NextAfterSeq CommitSeq `json:"next_after_seq" url:"next_after_seq"`
-	// The fork's retention floor, which is above `next_after_seq`.
-	RetentionFloorSeq CommitSeq `json:"retention_floor_seq" url:"retention_floor_seq"`
 	// The fork's head sequence when the server read it.
 	SourceHeadSeq CommitSeq `json:"source_head_seq" url:"source_head_seq"`
 	// The fork whose next merge range was queried.
 	SourceNamespaceID NamespaceID `json:"source_namespace_id" url:"source_namespace_id"`
+	// The fork's retention floor, which is above `next_after_seq`.
+	SourceRetentionFloorSeq CommitSeq `json:"source_retention_floor_seq" url:"source_retention_floor_seq"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -1863,13 +3239,6 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetNextAfterSeq() CommitSeq 
 	return n.NextAfterSeq
 }
 
-func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetRetentionFloorSeq() CommitSeq {
-	if n == nil {
-		return 0
-	}
-	return n.RetentionFloorSeq
-}
-
 func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetSourceHeadSeq() CommitSeq {
 	if n == nil {
 		return 0
@@ -1882,6 +3251,13 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetSourceNamespaceID() Names
 		return ""
 	}
 	return n.SourceNamespaceID
+}
+
+func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetSourceRetentionFloorSeq() CommitSeq {
+	if n == nil {
+		return 0
+	}
+	return n.SourceRetentionFloorSeq
 }
 
 func (n *NextMergeRangeOutcomeRangeStartBelowFloor) GetExtraProperties() map[string]interface{} {
@@ -1926,13 +3302,6 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetNextAfterSeq(nextAfterSeq
 	n.require(nextMergeRangeOutcomeRangeStartBelowFloorFieldNextAfterSeq)
 }
 
-// SetRetentionFloorSeq sets the RetentionFloorSeq field and marks it as non-optional;
-// this prevents an empty or null value for this field from being omitted during serialization.
-func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetRetentionFloorSeq(retentionFloorSeq CommitSeq) {
-	n.RetentionFloorSeq = retentionFloorSeq
-	n.require(nextMergeRangeOutcomeRangeStartBelowFloorFieldRetentionFloorSeq)
-}
-
 // SetSourceHeadSeq sets the SourceHeadSeq field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
 func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetSourceHeadSeq(sourceHeadSeq CommitSeq) {
@@ -1945,6 +3314,13 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetSourceHeadSeq(sourceHeadS
 func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetSourceNamespaceID(sourceNamespaceID NamespaceID) {
 	n.SourceNamespaceID = sourceNamespaceID
 	n.require(nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceNamespaceID)
+}
+
+// SetSourceRetentionFloorSeq sets the SourceRetentionFloorSeq field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NextMergeRangeOutcomeRangeStartBelowFloor) SetSourceRetentionFloorSeq(sourceRetentionFloorSeq CommitSeq) {
+	n.SourceRetentionFloorSeq = sourceRetentionFloorSeq
+	n.require(nextMergeRangeOutcomeRangeStartBelowFloorFieldSourceRetentionFloorSeq)
 }
 
 func (n *NextMergeRangeOutcomeRangeStartBelowFloor) UnmarshalJSON(data []byte) error {
@@ -1987,181 +3363,6 @@ func (n *NextMergeRangeOutcomeRangeStartBelowFloor) String() string {
 		return value
 	}
 	return fmt.Sprintf("%#v", n)
-}
-
-// Where a fork's next merge into a namespace starts.
-type NextMergeRangeResponse struct {
-	Outcome              string
-	Covered              *NextMergeRangeOutcomeCovered
-	ForkPointBelowFloor  *NextMergeRangeOutcomeForkPointBelowFloor
-	Open                 *NextMergeRangeOutcomeOpen
-	RangeStartBelowFloor *NextMergeRangeOutcomeRangeStartBelowFloor
-
-	rawJSON json.RawMessage
-}
-
-func (n *NextMergeRangeResponse) GetOutcome() string {
-	if n == nil {
-		return ""
-	}
-	return n.Outcome
-}
-
-func (n *NextMergeRangeResponse) GetCovered() *NextMergeRangeOutcomeCovered {
-	if n == nil {
-		return nil
-	}
-	return n.Covered
-}
-
-func (n *NextMergeRangeResponse) GetForkPointBelowFloor() *NextMergeRangeOutcomeForkPointBelowFloor {
-	if n == nil {
-		return nil
-	}
-	return n.ForkPointBelowFloor
-}
-
-func (n *NextMergeRangeResponse) GetOpen() *NextMergeRangeOutcomeOpen {
-	if n == nil {
-		return nil
-	}
-	return n.Open
-}
-
-func (n *NextMergeRangeResponse) GetRangeStartBelowFloor() *NextMergeRangeOutcomeRangeStartBelowFloor {
-	if n == nil {
-		return nil
-	}
-	return n.RangeStartBelowFloor
-}
-
-func (n *NextMergeRangeResponse) UnmarshalJSON(data []byte) error {
-	var unmarshaler struct {
-		Outcome string `json:"outcome"`
-	}
-	if err := json.Unmarshal(data, &unmarshaler); err != nil {
-		return err
-	}
-	n.Outcome = unmarshaler.Outcome
-	if unmarshaler.Outcome == "" {
-		return fmt.Errorf("%T did not include discriminant outcome", n)
-	}
-	switch unmarshaler.Outcome {
-	case "covered":
-		value := new(NextMergeRangeOutcomeCovered)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		n.Covered = value
-	case "fork_point_below_floor":
-		value := new(NextMergeRangeOutcomeForkPointBelowFloor)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		n.ForkPointBelowFloor = value
-	case "open":
-		value := new(NextMergeRangeOutcomeOpen)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		n.Open = value
-	case "range_start_below_floor":
-		value := new(NextMergeRangeOutcomeRangeStartBelowFloor)
-		if err := json.Unmarshal(data, &value); err != nil {
-			return err
-		}
-		n.RangeStartBelowFloor = value
-	}
-	n.rawJSON = json.RawMessage(data)
-	return nil
-}
-
-func (n NextMergeRangeResponse) MarshalJSON() ([]byte, error) {
-	if err := n.validate(); err != nil {
-		return nil, err
-	}
-	if n.Covered != nil {
-		return internal.MarshalJSONWithExtraProperty(n.Covered, "outcome", "covered")
-	}
-	if n.ForkPointBelowFloor != nil {
-		return internal.MarshalJSONWithExtraProperty(n.ForkPointBelowFloor, "outcome", "fork_point_below_floor")
-	}
-	if n.Open != nil {
-		return internal.MarshalJSONWithExtraProperty(n.Open, "outcome", "open")
-	}
-	if n.RangeStartBelowFloor != nil {
-		return internal.MarshalJSONWithExtraProperty(n.RangeStartBelowFloor, "outcome", "range_start_below_floor")
-	}
-	if len(n.rawJSON) > 0 {
-		return n.rawJSON, nil
-	}
-	return nil, fmt.Errorf("type %T does not define a non-empty union type", n)
-}
-
-type NextMergeRangeResponseVisitor interface {
-	VisitCovered(*NextMergeRangeOutcomeCovered) error
-	VisitForkPointBelowFloor(*NextMergeRangeOutcomeForkPointBelowFloor) error
-	VisitOpen(*NextMergeRangeOutcomeOpen) error
-	VisitRangeStartBelowFloor(*NextMergeRangeOutcomeRangeStartBelowFloor) error
-}
-
-func (n *NextMergeRangeResponse) Accept(visitor NextMergeRangeResponseVisitor) error {
-	if n.Covered != nil {
-		return visitor.VisitCovered(n.Covered)
-	}
-	if n.ForkPointBelowFloor != nil {
-		return visitor.VisitForkPointBelowFloor(n.ForkPointBelowFloor)
-	}
-	if n.Open != nil {
-		return visitor.VisitOpen(n.Open)
-	}
-	if n.RangeStartBelowFloor != nil {
-		return visitor.VisitRangeStartBelowFloor(n.RangeStartBelowFloor)
-	}
-	return fmt.Errorf("type %T does not define a non-empty union type", n)
-}
-
-func (n *NextMergeRangeResponse) validate() error {
-	if n == nil {
-		return fmt.Errorf("type %T is nil", n)
-	}
-	var fields []string
-	if n.Covered != nil {
-		fields = append(fields, "covered")
-	}
-	if n.ForkPointBelowFloor != nil {
-		fields = append(fields, "fork_point_below_floor")
-	}
-	if n.Open != nil {
-		fields = append(fields, "open")
-	}
-	if n.RangeStartBelowFloor != nil {
-		fields = append(fields, "range_start_below_floor")
-	}
-	if len(fields) == 0 {
-		if n.Outcome != "" {
-			if len(n.rawJSON) > 0 {
-				return nil
-			}
-			return fmt.Errorf("type %T defines a discriminant set to %q but the field is not set", n, n.Outcome)
-		}
-		return fmt.Errorf("type %T is empty", n)
-	}
-	if len(fields) > 1 {
-		return fmt.Errorf("type %T defines values for %s, but only one value is allowed", n, fields)
-	}
-	if n.Outcome != "" {
-		field := fields[0]
-		if n.Outcome != field {
-			return fmt.Errorf(
-				"type %T defines a discriminant set to %q, but it does not match the %T field; either remove or update the discriminant to match",
-				n,
-				n.Outcome,
-				n,
-			)
-		}
-	}
-	return nil
 }
 
 // The result of a replay commit: the new fork, the replay commit, and the

@@ -8,10 +8,10 @@ import (
 )
 
 var (
-	releaseWriterSessionRequestFieldNamespaceID = big.NewInt(1 << 0)
+	closeWriterSessionRequestFieldNamespaceID = big.NewInt(1 << 0)
 )
 
-type ReleaseWriterSessionRequest struct {
+type CloseWriterSessionRequest struct {
 	// The namespace ID.
 	NamespaceID loonfssdkgo.NamespaceID `json:"-" url:"-"`
 
@@ -19,16 +19,16 @@ type ReleaseWriterSessionRequest struct {
 	explicitFields *big.Int `json:"-" url:"-"`
 }
 
-func (r *ReleaseWriterSessionRequest) require(field *big.Int) {
-	if r.explicitFields == nil {
-		r.explicitFields = big.NewInt(0)
+func (c *CloseWriterSessionRequest) require(field *big.Int) {
+	if c.explicitFields == nil {
+		c.explicitFields = big.NewInt(0)
 	}
-	r.explicitFields.Or(r.explicitFields, field)
+	c.explicitFields.Or(c.explicitFields, field)
 }
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
-func (r *ReleaseWriterSessionRequest) SetNamespaceID(namespaceID loonfssdkgo.NamespaceID) {
-	r.NamespaceID = namespaceID
-	r.require(releaseWriterSessionRequestFieldNamespaceID)
+func (c *CloseWriterSessionRequest) SetNamespaceID(namespaceID loonfssdkgo.NamespaceID) {
+	c.NamespaceID = namespaceID
+	c.require(closeWriterSessionRequestFieldNamespaceID)
 }

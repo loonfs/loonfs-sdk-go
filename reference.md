@@ -403,7 +403,107 @@ generates an ID. The response's `namespace_id` is the new namespace's ID.
 </dl>
 </details>
 
-<details><summary><code>client.Namespaces.NextMergeRange(NamespaceID) -> *loonfs.NextMergeRangeResponse</code></summary>
+<details><summary><code>client.Namespaces.Merge(NamespaceID, request) -> *loonfs.Commit</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Merges a fork's commits into the namespace as one commit. The merge applies the fork's net change since its previous merge, or since the fork point, through `source_through_seq` or the fork's head. A change that conflicts with the namespace returns `merge_conflict`, and nothing is committed. The commit ID makes retries idempotent. The merge's WAL object counts toward the namespace's fold triggers like any commit.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```go
+request := &loonfs.MergeForkRequest{
+    NamespaceID: "demo",
+    CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
+    SourceNamespaceID: "demo",
+}
+client.Namespaces.Merge(
+    context.TODO(),
+    request,
+)
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**namespaceID:** `loonfs.NamespaceID` — The namespace that the merge commits into.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**commitID:** `loonfs.CommitID` — The caller's idempotency key for the merge.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**message:** `*string` — An annotation from the caller. The message is part of the merge's identity.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**sourceNamespaceID:** `loonfs.NamespaceID` 
+
+The fork whose commits the merge applies. It has to be a fork of the namespace that the
+request merges into.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**sourceThroughSeq:** `*loonfs.CommitSeq` 
+
+The fork sequence that the merge applies the fork's commits through. Without it, the merge
+applies them through the fork's head.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.Namespaces.NextMergeRange(NamespaceID) -> *loonfs.NextMergeRange</code></summary>
 <dl>
 <dd>
 
@@ -477,106 +577,6 @@ How recently the read confirms the heads of the namespace and the fork. `eventua
 default) reads at the heads that the server confirmed last while those confirmations are
 younger than the server's `max_staleness_ms`, and `strong` confirms both heads before the
 read.
-    
-</dd>
-</dl>
-</dd>
-</dl>
-
-
-</dd>
-</dl>
-</details>
-
-<details><summary><code>client.Namespaces.Merge(NamespaceID, request) -> *loonfs.Commit</code></summary>
-<dl>
-<dd>
-
-#### 📝 Description
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-Merges a fork's commits into the namespace as one commit. The merge applies the fork's net change since its previous merge, or since the fork point, through `through_seq` or the fork's head. A change that conflicts with the namespace returns `merge_conflict`, and nothing is committed. The commit ID makes retries idempotent. The merge's WAL object counts toward the namespace's fold triggers like any commit.
-</dd>
-</dl>
-</dd>
-</dl>
-
-#### 🔌 Usage
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-```go
-request := &loonfs.MergeForkRequest{
-    NamespaceID: "demo",
-    CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
-    SourceNamespaceID: "demo",
-}
-client.Namespaces.Merge(
-    context.TODO(),
-    request,
-)
-```
-</dd>
-</dl>
-</dd>
-</dl>
-
-#### ⚙️ Parameters
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-**namespaceID:** `loonfs.NamespaceID` — The namespace that the merge commits into.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**commitID:** `loonfs.CommitID` — The caller's idempotency key for the merge.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**message:** `*string` — An annotation from the caller. The message is part of the merge's identity.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**sourceNamespaceID:** `loonfs.NamespaceID` 
-
-The fork whose commits the merge applies. It has to be a fork of the namespace that the
-request merges into.
-    
-</dd>
-</dl>
-
-<dl>
-<dd>
-
-**throughSeq:** `*loonfs.CommitSeq` 
-
-The fork sequence that the merge applies the fork's commits through. Without it, the merge
-applies them through the fork's head.
     
 </dd>
 </dl>
@@ -756,7 +756,7 @@ identifies in its path has to be a rebase's new fork for this fork.
 <dl>
 <dd>
 
-**throughSeq:** `*loonfs.CommitSeq` 
+**sourceThroughSeq:** `*loonfs.CommitSeq` 
 
 The fork sequence that the replay commit replays the fork's commits through. Without it,
 the replay commit replays them through the fork's head.
@@ -927,7 +927,7 @@ Applies one commit, which is an ordered, non-empty list of path operations that 
 <dd>
 
 ```go
-request := &loonfs.CommitRequest{
+request := &loonfs.CreateCommitRequest{
     NamespaceID: "demo",
     CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
     Operations: []*loonfs.FilesystemOperation{
@@ -3825,7 +3825,7 @@ client.Maintenance.GrepIndex.Enable(
 <dl>
 <dd>
 
-Runs one maintenance job for the namespace. The body's `kind` selects the job, which is one of `metadata`, `gc`, `retention`, `retention_window`, or `install`. The response includes the same `kind` and the job's result. A deleted namespace accepts only `gc`. The `metadata`, `retention`, `retention_window`, and `install` jobs publish as the namespace's writer, so a server that isn't the namespace's writer claims the namespace first, and a writer in another process is fenced and its next request is retried. A `metadata` job folds the WAL tail and compacts metadata until nothing is due, or until it publishes 16 compaction units. On a server whose `writer_builds` setting is off, the job folds the tail when a fold is due and runs no compaction unit. A compaction unit can take minutes, so the call can too. When the result's `outcome` is `due`, another `metadata` run continues the work. A `gc` job reads the current manifest, lists the snapshots, and then sweeps every object family under the namespace's prefix to the end, including the segments of extensions such as the grep index. The collection of the namespace's pool, which deletes content objects and upload records, is a job of the pool. Each listing starts at the beginning, and the job doesn't keep a position to continue from. A `retention` job advances the retention floor to the folded manifest head, or to the one target that `to_seq`, `cutoff_at_ms`, or `window` sets, where `window` advances it under the namespace's own retention window. A `retention_window` job sets the namespace's retention window to `retention_window_ms`, or clears it when the body doesn't include that field. An `install` job installs `build`, a build result that a builder made outside the namespace's writer (a compaction unit's `metadata_compaction` result, or an extension's `extension` result, which lists its change of the extension's entry against the change number of the entry that the build started from, keeps each unchanged run by its number and each unchanged segment by its ID, and lists each added segment in full). It sends one HEAD for each output (each output segment, or each segment that an extension's result adds) and, when it installs, one manifest put, and returns `installed` with the number of the manifest that it published (`manifest_no`) and whether a compaction unit is due on it (`compaction_due`), or `refused` with the `reason`, which shows whether the builder plans again from the current manifest or builds again. A body that doesn't decode, a result planned from another namespace, a compaction unit's result without an input run or with an input run listed twice, a result that lists a run or a segment twice, an extension's result whose `state` has a member that core reads, and an extension other than `grep` on a server that builds the grep index return `invalid_request` before any store request. For an extension's result, the job then reads the extension's current entry through the writer session (2 requests in a session that has a position, or a load of the current manifest in one without), returns `refused` with `inputs_gone` when the result doesn't apply to that entry, and returns `invalid_request` when the extension can't read the entry after the change or that entry moves the index back, before any HEAD. A compaction unit's outputs' HEADs run before the claim, so its install to a namespace that doesn't exist returns `refused` with `output_missing`, while an extension's install returns the namespace's error from its read. A body within the 2 MiB limit lists at most about 6,000 segment descriptors, inputs and outputs together, so one install sends at most about 6,000 HEADs. An extension's result keeps a run in about 30 bytes and a segment in about 60, so its size follows its change, not the entry.
+Runs one maintenance job for the namespace. The body's `kind` selects the job, which is one of `metadata`, `gc`, `retention`, `retention_window`, or `install`. The response includes the same `kind` and the job's result. A deleted namespace accepts only `gc`. The `metadata`, `retention`, `retention_window`, and `install` jobs publish as the namespace's writer, so a server that isn't the namespace's writer claims the namespace first, and a writer in another process is fenced and its next request is retried. A `metadata` job folds the WAL tail and compacts metadata until nothing is due, or until it publishes 16 compaction units. On a server whose `writer_builds` setting is off, the job folds the tail when a fold is due and runs no compaction unit. A compaction unit can take minutes, so the call can too. When the result's `outcome` is `due`, another `metadata` run continues the work. A `gc` job reads the current manifest, lists the snapshots, and then sweeps every object family under the namespace's prefix to the end, including the segments of extensions such as the grep index. The collection of the namespace's pool, which deletes content objects and upload records, is a job of the pool. Each listing starts at the beginning, and the job doesn't keep a position to continue from. A `retention` job advances the retention floor to the folded manifest head, or to the `target` that the body sets, which is a sequence (`seq`), a time (`cutoff`), or the namespace's own retention window (`window`). A `retention_window` job sets the namespace's retention window to `retention_window_ms`, or clears it when the body doesn't include that field. An `install` job installs `build`, a build result that a builder made outside the namespace's writer (a compaction unit's `compaction` result, or an extension's `extension` result, which lists its change of the extension's entry against the change number of the entry that the build started from, keeps each unchanged run by its number and each unchanged segment by its ID, and lists each added segment in full). It sends one HEAD for each output (each output segment, or each segment that an extension's result adds) and, when it installs, one manifest put, and returns `installed` with the number of the manifest that it published (`manifest_no`) and whether a compaction unit is due on it (`compaction_due`), or `refused` with the `reason`, which shows whether the builder plans again from the current manifest or builds again. A body that doesn't decode, a result planned from another namespace, a compaction unit's result without an input run or with an input run listed twice, a result that lists a run or a segment twice, an extension's result whose `state` has a member that core reads, and an extension other than `grep` on a server that builds the grep index return `invalid_request` before any store request. For an extension's result, the job then reads the extension's current entry through the writer session (2 requests in a session that has a position, or a load of the current manifest in one without), returns `refused` with `inputs_gone` when the result doesn't apply to that entry, and returns `invalid_request` when the extension can't read the entry after the change or that entry moves the index back, before any HEAD. A compaction unit's outputs' HEADs run before the claim, so its install to a namespace that doesn't exist returns `refused` with `output_missing`, while an extension's install returns the namespace's error from its read. A body within the 2 MiB limit lists at most about 6,000 segment descriptors, inputs and outputs together, so one install sends at most about 6,000 HEADs. An extension's result keeps a run in about 30 bytes and a segment in about 60, so its size follows its change, not the entry.
 </dd>
 </dl>
 </dd>
@@ -3873,67 +3873,6 @@ client.Maintenance.Jobs.Create(
 <dd>
 
 **request:** `*loonfs.RunMaintenanceJobRequest` 
-    
-</dd>
-</dl>
-</dd>
-</dl>
-
-
-</dd>
-</dl>
-</details>
-
-## Maintenance WriterSession
-<details><summary><code>client.Maintenance.WriterSession.Release(NamespaceID) -> *loonfs.ReleaseWriterSessionResponse</code></summary>
-<dl>
-<dd>
-
-#### 📝 Description
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-Closes this server's writer session of the namespace, for a planned move of the namespace to another server. The server refuses new work through the session, waits for the commits that the session admitted and for a running fold, cancels the session's metadata compaction, and then folds the commits left in the session's WAL tail, so the next writer doesn't replay them. The release never claims the namespace. It folds only from the position that the session keeps, under the session's writer epoch, so a session whose tail has no commit, or that has no position (it hasn't published since it opened, or it dropped its position after a put whose outcome is unknown or a failed load), closes without a store request, and reports `tail_folded` as `false` when it had no position. A request that already had the session's handle fails with 503 `writer_session_closed`. A request that arrives during the release waits for it and then opens a new session, and that session's first publication claims the namespace back, as does any later request to this server that claims (a write, a maintenance job, a grep index enable or disable, a deletion, a snapshot that folds, or an operation of this server's maintenance round when the server sends operations), so stop every such request to this server before you release it. The response's `outcome` is `released`, with the commits that the release waited for and whether it left the tail folded (`tail_folded`), when the server had an open writer session for the namespace and closed it, and `not_writer` when it had none (including a session that another writer fenced, and a namespace that doesn't exist). A release that arrives while another runs joins it and returns its outcome, and a release sent after it ended returns `not_writer`. A release that reaches the server during its shutdown returns 503 `shutting_down` and closes nothing, because the shutdown closes every session. If the connection ends while the release runs, the close goes on to its end.
-</dd>
-</dl>
-</dd>
-</dl>
-
-#### 🔌 Usage
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-```go
-request := &maintenance.ReleaseWriterSessionRequest{
-    NamespaceID: "demo",
-}
-client.Maintenance.WriterSession.Release(
-    context.TODO(),
-    request,
-)
-```
-</dd>
-</dl>
-</dd>
-</dl>
-
-#### ⚙️ Parameters
-
-<dl>
-<dd>
-
-<dl>
-<dd>
-
-**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>
@@ -4080,6 +4019,67 @@ client.Maintenance.Snapshots.Retrieve(
 <dd>
 
 **snapshotID:** `loonfs.SnapshotID` — The snapshot ID.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Maintenance WriterSession
+<details><summary><code>client.Maintenance.WriterSession.Close(NamespaceID) -> *loonfs.CloseWriterSessionResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Closes this server's writer session of the namespace, for a planned move of the namespace to another server. The server refuses new work through the session, waits for the commits that the session admitted and for a running fold, cancels the session's metadata compaction, and then folds the commits left in the session's WAL tail, so the next writer doesn't replay them. The close never claims the namespace. It folds only from the position that the session keeps, under the session's writer epoch, so a session whose tail has no commit, or that has no position (it dropped its position after a failed load), closes without a store request, and reports `tail_folded` as `false` when it had no position. A request that already had the session's handle fails with 503 `writer_session_closed`. A request that arrives during the close waits for it and then opens a new session, which claims the namespace back, as does any later request to this server that claims (a write, a maintenance job, a grep index enable or disable, a deletion, a snapshot that folds, or a job of this server's maintenance round when the server sends jobs), so stop every such request to this server before you close the session. The response's `outcome` is `closed`, with the commits that the close waited for and whether it left the tail folded (`tail_folded`), when the server had an open writer session for the namespace and closed it, and `not_open` when it had none (including a namespace that doesn't exist), or when another writer had fenced the session. Closing a fenced session drops it, so this server's next write opens a new session, which claims the namespace. A request that arrives while another's close runs joins it and returns its outcome, and a request sent after it ended returns `not_open`. A request that reaches the server during its shutdown returns 503 `shutting_down` and closes nothing, because the shutdown closes every session. If the connection ends while the close runs, the close goes on to its end.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```go
+request := &maintenance.CloseWriterSessionRequest{
+    NamespaceID: "demo",
+}
+client.Maintenance.WriterSession.Close(
+    context.TODO(),
+    request,
+)
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**namespaceID:** `loonfs.NamespaceID` — The namespace ID.
     
 </dd>
 </dl>

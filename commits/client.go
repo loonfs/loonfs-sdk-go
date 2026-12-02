@@ -38,7 +38,7 @@ func NewClient(options *core.RequestOptions) *Client {
 //
 // Example:
 //
-//	request := &loonfs.CommitRequest{
+//	request := &loonfs.CreateCommitRequest{
 //	    NamespaceID: "demo",
 //	    CommitID: "cmt_7kn71d9dq885x91hejz3gvf9p0",
 //	    Operations: []*loonfs.FilesystemOperation{
@@ -56,7 +56,7 @@ func NewClient(options *core.RequestOptions) *Client {
 //	)
 func (c *Client) Create(
 	ctx context.Context,
-	request *loonfs.CommitRequest,
+	request *loonfs.CreateCommitRequest,
 	opts ...option.RequestOption,
 ) (*loonfs.Commit, error) {
 	response, err := c.WithRawResponse.Create(
