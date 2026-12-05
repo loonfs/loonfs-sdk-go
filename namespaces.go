@@ -246,8 +246,9 @@ func (f *ForkNamespaceForRebaseRequest) MarshalJSON() ([]byte, error) {
 }
 
 var (
-	listNamespacesRequestFieldLimit  = big.NewInt(1 << 0)
-	listNamespacesRequestFieldCursor = big.NewInt(1 << 1)
+	listNamespacesRequestFieldLimit          = big.NewInt(1 << 0)
+	listNamespacesRequestFieldCursor         = big.NewInt(1 << 1)
+	listNamespacesRequestFieldIncludeDeleted = big.NewInt(1 << 2)
 )
 
 type ListNamespacesRequest struct {
@@ -255,6 +256,8 @@ type ListNamespacesRequest struct {
 	Limit *int `json:"-" url:"limit,omitempty"`
 	// The opaque cursor that the previous page returned.
 	Cursor *string `json:"-" url:"cursor,omitempty"`
+	// Whether the page lists deleted namespaces too. The default is `false`.
+	IncludeDeleted *bool `json:"-" url:"include_deleted,omitempty"`
 
 	// Private bitmask of fields set to an explicit value and therefore not to be omitted
 	explicitFields *big.Int `json:"-" url:"-"`
@@ -279,6 +282,13 @@ func (l *ListNamespacesRequest) SetLimit(limit *int) {
 func (l *ListNamespacesRequest) SetCursor(cursor *string) {
 	l.Cursor = cursor
 	l.require(listNamespacesRequestFieldCursor)
+}
+
+// SetIncludeDeleted sets the IncludeDeleted field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (l *ListNamespacesRequest) SetIncludeDeleted(includeDeleted *bool) {
+	l.IncludeDeleted = includeDeleted
+	l.require(listNamespacesRequestFieldIncludeDeleted)
 }
 
 var (
@@ -2279,28 +2289,164 @@ func (m *MergeConflictVisibility) String() string {
 	return fmt.Sprintf("%#v", m)
 }
 
+// The activity committed in one namespace, as counters that start at 0 and don't decrease.
+var (
+	namespaceActivityFieldContentBytes  = big.NewInt(1 << 0)
+	namespaceActivityFieldFileRevisions = big.NewInt(1 << 1)
+	namespaceActivityFieldMutations     = big.NewInt(1 << 2)
+)
+
+type NamespaceActivity struct {
+	// The bytes of every committed file revision. A revision that appends to a file counts the
+	// bytes that it appends.
+	ContentBytes int64 `json:"content_bytes" url:"content_bytes"`
+	// The number of committed file revisions, including empty revisions.
+	FileRevisions int64 `json:"file_revisions" url:"file_revisions"`
+	// The number of committed operations.
+	Mutations int64 `json:"mutations" url:"mutations"`
+
+	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+	explicitFields *big.Int `json:"-" url:"-"`
+
+	extraProperties map[string]interface{}
+	rawJSON         json.RawMessage
+}
+
+func (n *NamespaceActivity) GetContentBytes() int64 {
+	if n == nil {
+		return 0
+	}
+	return n.ContentBytes
+}
+
+func (n *NamespaceActivity) GetFileRevisions() int64 {
+	if n == nil {
+		return 0
+	}
+	return n.FileRevisions
+}
+
+func (n *NamespaceActivity) GetMutations() int64 {
+	if n == nil {
+		return 0
+	}
+	return n.Mutations
+}
+
+func (n *NamespaceActivity) GetExtraProperties() map[string]interface{} {
+	if n == nil {
+		return nil
+	}
+	return n.extraProperties
+}
+
+func (n *NamespaceActivity) require(field *big.Int) {
+	if n.explicitFields == nil {
+		n.explicitFields = big.NewInt(0)
+	}
+	n.explicitFields.Or(n.explicitFields, field)
+}
+
+// SetContentBytes sets the ContentBytes field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceActivity) SetContentBytes(contentBytes int64) {
+	n.ContentBytes = contentBytes
+	n.require(namespaceActivityFieldContentBytes)
+}
+
+// SetFileRevisions sets the FileRevisions field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceActivity) SetFileRevisions(fileRevisions int64) {
+	n.FileRevisions = fileRevisions
+	n.require(namespaceActivityFieldFileRevisions)
+}
+
+// SetMutations sets the Mutations field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceActivity) SetMutations(mutations int64) {
+	n.Mutations = mutations
+	n.require(namespaceActivityFieldMutations)
+}
+
+func (n *NamespaceActivity) UnmarshalJSON(data []byte) error {
+	type unmarshaler NamespaceActivity
+	var value unmarshaler
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*n = NamespaceActivity(value)
+	extraProperties, err := internal.ExtractExtraProperties(data, *n)
+	if err != nil {
+		return err
+	}
+	n.extraProperties = extraProperties
+	n.rawJSON = json.RawMessage(data)
+	return nil
+}
+
+func (n *NamespaceActivity) MarshalJSON() ([]byte, error) {
+	type embed NamespaceActivity
+	var marshaler = struct {
+		embed
+	}{
+		embed: embed(*n),
+	}
+	explicitMarshaler := internal.HandleExplicitFields(marshaler, n.explicitFields)
+	return json.Marshal(explicitMarshaler)
+}
+
+func (n *NamespaceActivity) String() string {
+	if n == nil {
+		return "<nil>"
+	}
+	if len(n.rawJSON) > 0 {
+		if value, err := internal.StringifyJSON(n.rawJSON); err == nil {
+			return value
+		}
+	}
+	if value, err := internal.StringifyJSON(n); err == nil {
+		return value
+	}
+	return fmt.Sprintf("%#v", n)
+}
+
 // The current state of one namespace.
 var (
-	namespaceMetadataFieldCreatedAtMs       = big.NewInt(1 << 0)
-	namespaceMetadataFieldCreatedBy         = big.NewInt(1 << 1)
-	namespaceMetadataFieldForkBasis         = big.NewInt(1 << 2)
-	namespaceMetadataFieldHeadSeq           = big.NewInt(1 << 3)
-	namespaceMetadataFieldNamespaceID       = big.NewInt(1 << 4)
-	namespaceMetadataFieldPoolID            = big.NewInt(1 << 5)
-	namespaceMetadataFieldRetentionFloorSeq = big.NewInt(1 << 6)
-	namespaceMetadataFieldRetentionWindowMs = big.NewInt(1 << 7)
+	namespaceMetadataFieldActivity          = big.NewInt(1 << 0)
+	namespaceMetadataFieldCreatedAtMs       = big.NewInt(1 << 1)
+	namespaceMetadataFieldCreatedBy         = big.NewInt(1 << 2)
+	namespaceMetadataFieldDeletedAtMs       = big.NewInt(1 << 3)
+	namespaceMetadataFieldForkBasis         = big.NewInt(1 << 4)
+	namespaceMetadataFieldHeadSeq           = big.NewInt(1 << 5)
+	namespaceMetadataFieldInodeCount        = big.NewInt(1 << 6)
+	namespaceMetadataFieldNamespaceID       = big.NewInt(1 << 7)
+	namespaceMetadataFieldPoolID            = big.NewInt(1 << 8)
+	namespaceMetadataFieldRetentionFloorSeq = big.NewInt(1 << 9)
+	namespaceMetadataFieldRetentionWindowMs = big.NewInt(1 << 10)
 )
 
 type NamespaceMetadata struct {
+	// The activity committed in the namespace: the bytes of the file revisions, the number of
+	// file revisions, and the number of mutations. The counters are as of the namespace's last
+	// fold, so commits that aren't folded yet aren't counted. A fork's counters start at 0.
+	Activity *NamespaceActivity `json:"activity" url:"activity"`
 	// The time the namespace was created, in Unix milliseconds.
 	CreatedAtMs int64 `json:"created_at_ms" url:"created_at_ms"`
 	// The actor that created the namespace, as the application supplied it.
 	CreatedBy ActorID `json:"created_by" url:"created_by"`
+	// The time the namespace was deleted, in Unix milliseconds. Only a deleted namespace has this
+	// field, and only the namespace listing returns a deleted namespace.
+	DeletedAtMs *int64 `json:"deleted_at_ms,omitempty" url:"deleted_at_ms,omitempty"`
 	// The namespace and sequence this namespace was forked from. Only a forked namespace has this
 	// field.
 	ForkBasis *NamespaceForkBasis `json:"fork_basis,omitempty" url:"fork_basis,omitempty"`
 	// The sequence of the namespace's newest visible commit.
 	HeadSeq CommitSeq `json:"head_seq" url:"head_seq"`
+	// The number of files and directories with a stored inode record, including a deleted file
+	// or directory whose rows a base compaction hasn't removed yet. The implicit root of a
+	// namespace with no inode row counts as 0. The count is as of the namespace's last fold, so
+	// commits that aren't folded yet aren't counted.
+	InodeCount int64 `json:"inode_count" url:"inode_count"`
 	// The namespace ID.
 	NamespaceID NamespaceID `json:"namespace_id" url:"namespace_id"`
 	// The pool that stores the namespace's content objects and upload records. A fork has the
@@ -2321,6 +2467,13 @@ type NamespaceMetadata struct {
 	rawJSON         json.RawMessage
 }
 
+func (n *NamespaceMetadata) GetActivity() *NamespaceActivity {
+	if n == nil {
+		return nil
+	}
+	return n.Activity
+}
+
 func (n *NamespaceMetadata) GetCreatedAtMs() int64 {
 	if n == nil {
 		return 0
@@ -2335,6 +2488,13 @@ func (n *NamespaceMetadata) GetCreatedBy() ActorID {
 	return n.CreatedBy
 }
 
+func (n *NamespaceMetadata) GetDeletedAtMs() *int64 {
+	if n == nil {
+		return nil
+	}
+	return n.DeletedAtMs
+}
+
 func (n *NamespaceMetadata) GetForkBasis() *NamespaceForkBasis {
 	if n == nil {
 		return nil
@@ -2347,6 +2507,13 @@ func (n *NamespaceMetadata) GetHeadSeq() CommitSeq {
 		return 0
 	}
 	return n.HeadSeq
+}
+
+func (n *NamespaceMetadata) GetInodeCount() int64 {
+	if n == nil {
+		return 0
+	}
+	return n.InodeCount
 }
 
 func (n *NamespaceMetadata) GetNamespaceID() NamespaceID {
@@ -2391,6 +2558,13 @@ func (n *NamespaceMetadata) require(field *big.Int) {
 	n.explicitFields.Or(n.explicitFields, field)
 }
 
+// SetActivity sets the Activity field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceMetadata) SetActivity(activity *NamespaceActivity) {
+	n.Activity = activity
+	n.require(namespaceMetadataFieldActivity)
+}
+
 // SetCreatedAtMs sets the CreatedAtMs field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
 func (n *NamespaceMetadata) SetCreatedAtMs(createdAtMs int64) {
@@ -2405,6 +2579,13 @@ func (n *NamespaceMetadata) SetCreatedBy(createdBy ActorID) {
 	n.require(namespaceMetadataFieldCreatedBy)
 }
 
+// SetDeletedAtMs sets the DeletedAtMs field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceMetadata) SetDeletedAtMs(deletedAtMs *int64) {
+	n.DeletedAtMs = deletedAtMs
+	n.require(namespaceMetadataFieldDeletedAtMs)
+}
+
 // SetForkBasis sets the ForkBasis field and marks it as non-optional;
 // this prevents an empty or null value for this field from being omitted during serialization.
 func (n *NamespaceMetadata) SetForkBasis(forkBasis *NamespaceForkBasis) {
@@ -2417,6 +2598,13 @@ func (n *NamespaceMetadata) SetForkBasis(forkBasis *NamespaceForkBasis) {
 func (n *NamespaceMetadata) SetHeadSeq(headSeq CommitSeq) {
 	n.HeadSeq = headSeq
 	n.require(namespaceMetadataFieldHeadSeq)
+}
+
+// SetInodeCount sets the InodeCount field and marks it as non-optional;
+// this prevents an empty or null value for this field from being omitted during serialization.
+func (n *NamespaceMetadata) SetInodeCount(inodeCount int64) {
+	n.InodeCount = inodeCount
+	n.require(namespaceMetadataFieldInodeCount)
 }
 
 // SetNamespaceID sets the NamespaceID field and marks it as non-optional;

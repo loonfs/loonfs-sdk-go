@@ -7,9 +7,9 @@
       "path": "github.com/loonfs/loonfs-sdk-go"
     },
     "packageName": "loonfs",
-    "maxRetries": 2
+    "maxRetries": 5
   },
-  "originGitCommit": "f56810cc996cf8655a4028ed0fec2997e5633d97",
+  "originGitCommit": "dc175f7f634aef75dc871551aa2290902c2eb91c",
   "originGitCommitIsDirty": false,
   "invokedBy": "manual"
 }
