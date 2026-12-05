@@ -1,7 +1,10 @@
 package internal
 
 import (
+	"bytes"
 	"crypto/rand"
+	"encoding/json"
+	"io"
 	"math/big"
 	"net/http"
 	"strconv"
@@ -9,7 +12,7 @@ import (
 )
 
 const (
-	defaultRetryAttempts = 3
+	defaultRetryAttempts = 6
 	minRetryDelay        = 1000 * time.Millisecond
 	maxRetryDelay        = 60000 * time.Millisecond
 )
@@ -171,8 +174,63 @@ func (r *Retrier) run(
 	return response, nil
 }
 
+// maxErrorEnvelopeBytes is more than a LoonFS error envelope takes.
+const maxErrorEnvelopeBytes = 1 << 20
+
+// shouldRetry reports whether the request is sent again. An error response
+// with the LoonFS error envelope is from LoonFS, and it asks for a resend
+// with Retry-After. Any other error response, such as one from a proxy or a
+// load balancer, is resent by its status. The two rules differ when one of
+// Retry-After and a resent status is present without the other, so the
+// check reads the body in that case alone.
 func (r *Retrier) shouldRetry(response *http.Response) bool {
-	return response.Header.Get("Retry-After") != ""
+	if response.StatusCode < http.StatusBadRequest {
+		return false
+	}
+	hasRetryAfter := response.Header.Get("Retry-After") != ""
+	hasResentStatus := false
+	switch response.StatusCode {
+	case http.StatusRequestTimeout,
+		http.StatusTooManyRequests,
+		http.StatusInternalServerError,
+		http.StatusBadGateway,
+		http.StatusServiceUnavailable,
+		http.StatusGatewayTimeout:
+		hasResentStatus = true
+	}
+	if hasRetryAfter != hasResentStatus && hasErrorEnvelope(response) {
+		return hasRetryAfter
+	}
+	return hasResentStatus
+}
+
+// hasErrorEnvelope reports whether the response's body is the LoonFS error
+// envelope, a JSON object with a code and a message. It reads the start of
+// the body and puts those bytes back in front of the bytes it didn't read,
+// so the caller can still read the response.
+func hasErrorEnvelope(response *http.Response) bool {
+	rest := response.Body
+	start, err := io.ReadAll(io.LimitReader(rest, maxErrorEnvelopeBytes))
+	response.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(start), rest), rest}
+	if err != nil {
+		return false
+	}
+	body, err := decompressedResponseBody(&http.Response{
+		Header:       response.Header,
+		Uncompressed: response.Uncompressed,
+		Body:         io.NopCloser(bytes.NewReader(start)),
+	})
+	if err != nil {
+		return false
+	}
+	var envelope struct {
+		Code    *string `json:"code"`
+		Message *string `json:"message"`
+	}
+	return json.NewDecoder(body).Decode(&envelope) == nil && envelope.Code != nil && envelope.Message != nil
 }
 
 // retryDelay calculates the delay time based on response headers,
